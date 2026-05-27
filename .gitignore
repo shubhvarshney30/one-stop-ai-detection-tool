@@ -29,6 +29,9 @@ skills-lock.json
 # Downloaded ML models (large binaries — re-downloaded on first use)
 models/
 
+# Chrome-generated when loading unpacked extension locally
+extension/_metadata/
+
 # Packaged extension zip (build artifact)
 *.zip
 

@@ -253,11 +253,12 @@ function start(safeSend) {
           safeSend('images-analyzed', state.imagesAnalyzed);
           counts.schedule(state);
 
-          const { score, style } = await isAiImageFromBuffer(imageBuffer);
-          const threshold = style === 'photo'
-            ? config.get('imageThresholdPhoto')
-            : config.get('imageThresholdArt');
-          const isAi = score > threshold;
+          const { score, style, skipped } = await isAiImageFromBuffer(imageBuffer);
+          const frameBoost = 0.05;
+          const artThresh  = config.get('imageThresholdArt') + frameBoost;
+          const photoThresh = config.get('imageThresholdPhoto') + frameBoost;
+          const threshold = style === 'photo' ? photoThresh : Math.max(artThresh, photoThresh);
+          const isAi = !skipped && style !== 'screenshot' && style !== 'flat' && score > threshold;
           if (isAi) {
             state.imagesBlocked++;
             safeSend('images-count', state.imagesBlocked);
@@ -266,11 +267,17 @@ function start(safeSend) {
           safeSend('classification-entry', { ts: Date.now(), type: 'image', outcome: isAi ? 'blocked' : 'passed', target: 'video frame', confidence: Math.round(score * 100) });
           debugLog(`Frame [${isAi ? 'AI' : 'real'} ${Math.round(score * 100)}% style=${style} thresh=${threshold}]`);
           res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ isAiImage: isAi, confidence: Math.round(score * 100), method: 'model', style }));
+          res.end(JSON.stringify({
+            isAiImage: isAi,
+            confidence: Math.round(score * 100),
+            method: 'model',
+            style,
+            skipped: !!skipped,
+          }));
         } catch (err) {
           logError(err);
           res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ isAiImage: false, confidence: 0 }));
+          res.end(JSON.stringify({ isAiImage: false, confidence: 0, skipped: false }));
         }
       });
       return;

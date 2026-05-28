@@ -1199,10 +1199,10 @@ async function _runImageClassify(imageUrl) {
 
 async function _runImageClassifyBuffer(buffer) {
   const cacheKey = 'buf:' + crypto.createHash('sha256').update(buffer).digest('hex').slice(0, 24);
-  return _classifyImageBuffer(buffer, cacheKey, 'video frame', null);
+  return _classifyImageBuffer(buffer, cacheKey, 'video frame', null, { videoFrame: true });
 }
 
-async function _classifyImageBuffer(buf, cacheKey, logLabel, urlFallback = null) {
+async function _classifyImageBuffer(buf, cacheKey, logLabel, urlFallback = null, options = {}) {
   if (imageClassificationCache.has(cacheKey)) {
     return imageClassificationCache.get(cacheKey);
   }
@@ -1245,7 +1245,7 @@ async function _classifyImageBuffer(buf, cacheKey, logLabel, urlFallback = null)
     // ── Stage 1: Screenshot router ────────────────────────────────
     if (_isScreenshotFromShared(shared)) {
       debugLog(`[Router] Screenshot detected — skipping ML — ${String(logLabel).slice(0, 60)}`);
-      const result = { score: 0, style: 'screenshot' };
+      const result = { score: 0, style: 'screenshot', skipped: true };
       imageClassificationCache.set(cacheKey, result);
       return result;
     }
@@ -1256,6 +1256,14 @@ async function _classifyImageBuffer(buf, cacheKey, logLabel, urlFallback = null)
     const hasCamera  = exifResult.hasCamera;
     const lapScore   = _laplacianFromShared(shared);
     debugLog(`[Forensic] EXIF=${Math.round(exifSignal*100)}% Lap=${Math.round(lapScore*100)}% camera=${hasCamera}`);
+
+    // Video frames: blank/flat intros produce unreliable ML scores — skip early.
+    if (options.videoFrame && lapScore < 0.12) {
+      debugLog(`[VideoFrame] Flat frame (Lap=${Math.round(lapScore * 100)}%) — skipping ML`);
+      const result = { score: 0, style: 'flat', skipped: true };
+      imageClassificationCache.set(cacheKey, result);
+      return result;
+    }
 
     // Hard veto: camera EXIF + high natural noise = real photo, skip ML
     if (hasCamera && lapScore > 0.60) {
@@ -1474,13 +1482,23 @@ async function _classifyImageBuffer(buf, cacheKey, logLabel, urlFallback = null)
       ensembleScore = score;
     }
 
+    // Video frames: require a known AI model label or very strong binary AI score.
+    if (options.videoFrame) {
+      const knownAiHit = mlResult?.some(r => KNOWN_AI_LABELS.has(r.label) && r.score >= 0.40);
+      const strongBinary = bScore >= 0.85 || cScore >= 0.85;
+      if (!knownAiHit && !strongBinary) {
+        ensembleScore = Math.min(ensembleScore, 0.68);
+        debugLog('[VideoFrame] No known AI label — capping ensemble for frame');
+      }
+    }
+
     // ── Stage 8: Style-adaptive threshold applied by caller ────────
     // Tag the result with the detected style so service.js can apply
     // the right threshold (0.70 photo / 0.75 art+anime).
     ensembleScore = Math.min(ensembleScore, 1.0);
     debugLog(`[Ensemble] Final: ${Math.round(ensembleScore*100)}% style=${style} — ${String(logLabel).slice(0, 60)}`);
 
-    const result = { score: ensembleScore, style };
+    const result = { score: ensembleScore, style, skipped: false };
     imageClassificationCache.set(cacheKey, result);
     return result;
   } catch (err) {

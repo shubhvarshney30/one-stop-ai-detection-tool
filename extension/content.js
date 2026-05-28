@@ -61,12 +61,36 @@
   const CAPTION_MIN_CONFIDENCE = 90;
   const FRAME_SAMPLE_COUNT = 5;
   const FRAME_SAMPLE_WINDOW_SEC = 5;
+  const FRAME_SKIP_START_SEC = 1.5;
+  const FRAME_MIN_VOTES = 3;
+  const FRAME_STRONG_ONLY_VOTES = 4;
+  const FRAME_STRONG_ONLY_CONF = 95;
   const FRAME_MIN_CONFIDENCE = 90;
   const FRAME_SEEK_TIMEOUT_MS = 1500;
   const FRAME_WIDTH        = 320;
   const FRAME_HEIGHT       = 180;
   const FRAME_QUALITY      = 0.72;
   const VIDEO_MIN_DURATION = 3;
+  const SESSION_WHITELIST_REVEALS = 2;
+
+  const PLATFORM_AI_LABEL_SEL = [
+    '[aria-label*="Altered or synthetic"]',
+    '[aria-label*="Altered content"]',
+    '[aria-label*="Synthetic content"]',
+    '[aria-label*="Made with AI"]',
+    '[aria-label*="AI-generated"]',
+    '[class*="AIGenerated"]',
+    '[class*="aigc"]',
+    '[data-e2e="aigc-tag"]',
+    '[class*="AIInfo"]',
+    '[class*="ai-info"]',
+    'ytd-structured-description-content-renderer',
+  ].join(', ');
+
+  const PLATFORM_AI_LABEL_TEXT = [
+    'altered or synthetic', 'synthetic content', 'made with ai', 'ai-generated',
+    'generative ai', 'aigc', 'content credentials', 'ai info',
+  ];
 
   // These are updated from the server's /status config on every poll cycle.
   let MIN_LEN         = 50;
@@ -90,6 +114,10 @@
   let filterEnabled         = true;
   let imageDetectionEnabled = true;
   let youtubeFilterEnabled  = true;
+  let _trustedPatterns      = [];
+  const _videoEvidence      = new WeakMap();
+  const _sessionChannelWhitelist = new Set();
+  const _channelRevealCounts     = new Map();
   let currentYtInterceptor  = null; // { cleanup(), play() } for active video block
   let ytBlockedHref         = null; // href at the time the block was applied
 
@@ -262,6 +290,7 @@
       if (!resp?.ok) return;
       const data = resp.data;
       const patterns = data.trustedPatterns || [];
+      _trustedPatterns = patterns;
       const bypassDomains = data.bypassDomains || [];
       const hostname = location.hostname;
       const isBypassed = bypassDomains.some(d => hostname === d || hostname.endsWith('.' + d));
@@ -405,7 +434,7 @@
     btn.addEventListener('click',     doReveal);
   }
 
-  function applyCardSlop(card, confidence, type, btnText, method) {
+  function applyCardSlop(card, confidence, type, btnText, method, detailHtml) {
     if (card.dataset.sfCardBlurred || card.dataset.sfRevealed) return;
     if (!card.parentElement) return; // detached from DOM while awaiting API
     card.dataset.sfCardBlurred = 'true';
@@ -423,6 +452,7 @@
       placeholder.className      = 'sf-card-placeholder';
       placeholder._sfCard        = card;
       placeholder._sfCardDisplay = savedDisplay === 'none' ? 'block' : savedDisplay;
+      placeholder._sfVideoCard  = type === 'video';
       // Width is handled by CSS (width:100%). Height is locked so the page
       // doesn't jump when the card is hidden.
       placeholder.style.height = Math.max(rect.height, 80) + 'px';
@@ -432,6 +462,7 @@
       placeholder.innerHTML = `
         <div class="sf-card-inner">
           ${_detectRowHtml(label, confidence, method)}
+          ${detailHtml ? `<div class="sf-video-reasons">${detailHtml}</div>` : ''}
           <button class="sf-reveal-btn" type="button">${revealLabel}</button>
         </div>`;
 
@@ -462,6 +493,7 @@
         card.style.display = placeholder._sfCardDisplay;
         delete card.dataset.sfCardBlurred;
         card.dataset.sfRevealed = 'true';
+        if (placeholder._sfVideoCard) _trackVideoReveal(card);
         toInsert.remove();
       });
 
@@ -1375,15 +1407,214 @@ function getPagePriorAdjustment() {
     return AI_DISCLOSURE_TAGS.some(tag => lower.includes(tag));
   }
 
+  function _findVideoNear(el) {
+    let node = el;
+    while (node && node !== document.body) {
+      if (node.matches?.('video')) return node;
+      const vid = node.querySelector?.('video');
+      if (vid) return vid;
+      node = node.parentElement;
+    }
+    return null;
+  }
+
   function findVideoCard(videoEl) {
     if (!videoEl) return null;
     return findCardBoundary(videoEl) || videoEl.closest('article, [role="article"], [role="listitem"]');
   }
 
-  function applyVideoSlop(videoEl, confidence, method) {
+  function _getVideoChannelKey(videoEl) {
     const card = findVideoCard(videoEl);
-    if (card && !card.dataset.sfCardBlurred) {
-      applyCardSlop(card, confidence, 'video', 'Show video', method);
+    const scope = card || videoEl.closest('article, [role="article"], [role="listitem"]') || document.body;
+    const link = scope.querySelector?.(
+      'a[href*="/@"], a[href*="/channel/"], ytd-channel-name a, [data-e2e="video-author-uniqueid"]'
+    );
+    if (link?.href) {
+      try { return new URL(link.href, location.origin).pathname; } catch (_) {}
+    }
+    return location.hostname + location.pathname.split('/').slice(0, 4).join('/');
+  }
+
+  function _isVideoChannelWhitelisted(videoEl) {
+    const key = _getVideoChannelKey(videoEl);
+    if (_sessionChannelWhitelist.has(key)) return true;
+    return _trustedPatterns.some(p => key.startsWith(p) || location.href.startsWith(p));
+  }
+
+  function _trackVideoReveal(card) {
+    const vid = card.querySelector('video');
+    const key = vid ? _getVideoChannelKey(vid) : (location.hostname + location.pathname);
+    const count = (_channelRevealCounts.get(key) || 0) + 1;
+    _channelRevealCounts.set(key, count);
+    if (count >= SESSION_WHITELIST_REVEALS) _sessionChannelWhitelist.add(key);
+  }
+
+  function _freshVideoEvidence() {
+    return {
+      hashtag: false,
+      platformLabel: false,
+      metadata: null,
+      caption: null,
+      frames: { votes: 0, confidences: [], avgConf: 0, screenshotVeto: false, details: [] },
+    };
+  }
+
+  function _getVideoEvidence(videoEl) {
+    if (!_videoEvidence.has(videoEl)) _videoEvidence.set(videoEl, _freshVideoEvidence());
+    return _videoEvidence.get(videoEl);
+  }
+
+  function _median(nums) {
+    if (!nums.length) return 0;
+    const sorted = [...nums].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  function _formatVideoReasons(ev) {
+    const parts = [];
+    if (ev.hashtag) parts.push('Explicit AI disclosure hashtag');
+    if (ev.platformLabel) parts.push('Platform AI label detected');
+    if (ev.metadata) parts.push(`Description ${ev.metadata.confidence}% (${ev.metadata.method})`);
+    if (ev.caption) parts.push(`Captions ${ev.caption.confidence}% (${ev.caption.method})`);
+    if (ev.frames.details?.length) {
+      const frameSummary = ev.frames.details
+        .map((d, i) => `#${i + 1}: ${d.conf}%${d.style ? ' ' + d.style : ''}${d.ai ? ' AI' : ''}`)
+        .join(' · ');
+      parts.push(`Frames: ${frameSummary}`);
+    }
+    return parts.map(p => `<div class="sf-video-reason">${p}</div>`).join('');
+  }
+
+  function _evaluateVideoEvidence(videoEl) {
+    if (_isVideoChannelWhitelisted(videoEl)) return;
+    const card = findVideoCard(videoEl);
+    if (!card || card.dataset.sfCardBlurred || card.dataset.sfVideoWarned) return;
+
+    const ev = _getVideoEvidence(videoEl);
+    const detailHtml = _formatVideoReasons(ev);
+
+    if (ev.hashtag) {
+      _applyVideoVerdict(videoEl, 'block', 99, 'hashtag', detailHtml);
+      return;
+    }
+    if (ev.platformLabel) {
+      _applyVideoVerdict(videoEl, 'block', 99, 'platform-label', detailHtml);
+      return;
+    }
+
+    const hasMeta = ev.metadata && ev.metadata.confidence >= VIDEO_META_MIN_CONFIDENCE;
+    const hasCaption = ev.caption && ev.caption.confidence >= CAPTION_MIN_CONFIDENCE;
+    const frames = ev.frames;
+    const hasFrameAgreement = !frames.screenshotVeto
+      && frames.votes >= FRAME_MIN_VOTES
+      && _median(frames.confidences) >= FRAME_MIN_CONFIDENCE;
+
+    const strongFrameOnly = !frames.screenshotVeto
+      && frames.votes >= FRAME_STRONG_ONLY_VOTES
+      && frames.confidences.filter(c => c >= FRAME_STRONG_ONLY_CONF).length >= FRAME_STRONG_ONLY_VOTES;
+
+    if (hasFrameAgreement && (hasMeta || hasCaption)) {
+      const conf = Math.round(
+        (frames.avgConf + (hasMeta ? ev.metadata.confidence : ev.caption.confidence)) / 2
+      );
+      _applyVideoVerdict(videoEl, 'block', conf, hasMeta ? 'frame+metadata' : 'frame+caption', detailHtml);
+      return;
+    }
+    if (hasMeta && hasCaption) {
+      const conf = Math.round((ev.metadata.confidence + ev.caption.confidence) / 2);
+      _applyVideoVerdict(videoEl, 'block', conf, 'metadata+caption', detailHtml);
+      return;
+    }
+    if (strongFrameOnly) {
+      _applyVideoVerdict(videoEl, 'block', frames.avgConf, 'frame-model-strong', detailHtml);
+      return;
+    }
+
+    if (hasFrameAgreement || hasMeta || hasCaption) {
+      const conf = hasFrameAgreement ? frames.avgConf
+        : hasMeta ? ev.metadata.confidence
+        : ev.caption.confidence;
+      const method = hasFrameAgreement ? 'frame-model-weak'
+        : hasMeta ? 'metadata-weak' : 'caption-weak';
+      _applyVideoVerdict(videoEl, 'warn', conf, method, detailHtml);
+    }
+  }
+
+  function _reportVideoSignal(videoEl, signal, payload) {
+    if (!videoEl || _isVideoChannelWhitelisted(videoEl)) return;
+    const ev = _getVideoEvidence(videoEl);
+    if (signal === 'hashtag') ev.hashtag = true;
+    else if (signal === 'platform') ev.platformLabel = true;
+    else if (signal === 'metadata') ev.metadata = payload;
+    else if (signal === 'caption') ev.caption = payload;
+    else if (signal === 'frames') Object.assign(ev.frames, payload);
+    _evaluateVideoEvidence(videoEl);
+  }
+
+  function _applyVideoWarnBadge(card, confidence, method, detailHtml) {
+    if (card.dataset.sfVideoWarned || card.dataset.sfCardBlurred) return;
+    card.dataset.sfVideoWarned = 'true';
+    if (getComputedStyle(card).position === 'static') card.style.position = 'relative';
+
+    const badge = document.createElement('div');
+    badge.className = 'sf-video-warn-badge';
+    badge.innerHTML = `
+      <div class="sf-video-warn-inner">
+        ${_detectRowHtml('Possible AI Video', confidence, method)}
+        ${detailHtml ? `<div class="sf-video-reasons">${detailHtml}</div>` : ''}
+        <button class="sf-reveal-btn sf-video-warn-dismiss" type="button">Dismiss</button>
+      </div>`;
+
+    badge.querySelector('.sf-video-warn-dismiss')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      badge.remove();
+      delete card.dataset.sfVideoWarned;
+      const vid = card.querySelector('video');
+      if (vid) _trackVideoReveal(card);
+    });
+
+    card.appendChild(badge);
+  }
+
+  function _applyVideoVerdict(videoEl, tier, confidence, method, detailHtml) {
+    const card = findVideoCard(videoEl);
+    if (!card) return;
+    if (tier === 'warn') {
+      _applyVideoWarnBadge(card, confidence, method, detailHtml);
+      return;
+    }
+    if (!card.dataset.sfCardBlurred) {
+      applyCardSlop(card, confidence, 'video', 'Show video', method, detailHtml);
+    }
+  }
+
+  function _frameFingerprint(ctx, w, h) {
+    const data = ctx.getImageData(0, 0, w, h).data;
+    let hash = 0;
+    const step = Math.max(4, Math.floor(data.length / 64));
+    for (let i = 0; i < 64; i++) hash = ((hash << 5) - hash + data[i * step]) | 0;
+    return hash;
+  }
+
+  function _hasPlatformAiLabelText(text) {
+    const lower = text.toLowerCase();
+    return PLATFORM_AI_LABEL_TEXT.some(p => lower.includes(p));
+  }
+
+  function scanPlatformAiLabels(root) {
+    if (!filterEnabled) return;
+    const scope = root?.querySelectorAll ? root : document;
+    const els = root?.matches?.(PLATFORM_AI_LABEL_SEL)
+      ? [root]
+      : [...(scope.querySelectorAll?.(PLATFORM_AI_LABEL_SEL) || [])];
+    for (const el of els) {
+      if (el.dataset.sfPlatformAiChecked) continue;
+      el.dataset.sfPlatformAiChecked = 'true';
+      const text = (el.innerText || el.textContent || el.getAttribute('aria-label') || '').trim();
+      if (!_hasPlatformAiLabelText(text)) continue;
+      const vid = _findVideoNear(el);
+      if (vid) _reportVideoSignal(vid, 'platform', null);
     }
   }
 
@@ -1395,8 +1626,11 @@ function getPagePriorAdjustment() {
     const text = (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ');
     if (!text) return;
 
+    const videoEl = _findVideoNear(el);
+    if (!videoEl || _isVideoChannelWhitelisted(videoEl)) return;
+
     if (hasAiDisclosureTag(text)) {
-      applyVideoSlop(el, 99, 'hashtag');
+      _reportVideoSignal(videoEl, 'hashtag', null);
       return;
     }
 
@@ -1406,7 +1640,7 @@ function getPagePriorAdjustment() {
     try {
       const classified = await classifyRawText(text, (confidence, method) => {
         if (confidence >= VIDEO_META_MIN_CONFIDENCE) {
-          applyVideoSlop(el, confidence, (method || 'model') + '+metadata');
+          _reportVideoSignal(videoEl, 'metadata', { confidence, method: (method || 'model') + '+metadata' });
         }
       });
       if (!classified) delete el.dataset.slopChecked;
@@ -1427,13 +1661,17 @@ function getPagePriorAdjustment() {
     try {
       const resp = await chrome.runtime.sendMessage({ type: 'classify', text });
       if (resp?.ok && resp.data?.isSlop && (resp.data.confidence || 0) >= CAPTION_MIN_CONFIDENCE) {
-        applyVideoSlop(videoEl, resp.data.confidence, (resp.data.method || 'model') + '+caption');
+        _reportVideoSignal(videoEl, 'caption', {
+          confidence: resp.data.confidence,
+          method: (resp.data.method || 'model') + '+caption',
+        });
       }
     } catch (err) { _SF_DEBUG('caption-flush', err); }
   }
 
   function onCaptionSegment(text, videoEl) {
     if (!filterEnabled || !text || !videoEl) return;
+    if (_isVideoChannelWhitelisted(videoEl)) return;
     const normalized = text.trim().replace(/\s+/g, ' ');
     if (!normalized) return;
     let entry = _captionBuffers.get(videoEl);
@@ -1479,7 +1717,8 @@ function getPagePriorAdjustment() {
         for (const seg of segs) {
           const text = (seg.innerText || seg.textContent || '').trim();
           if (!text) continue;
-          onCaptionSegment(text, findVideoForCaption(seg));
+          const vid = findVideoForCaption(seg);
+          if (vid) onCaptionSegment(text, vid);
         }
       }
     }
@@ -1490,6 +1729,7 @@ function getPagePriorAdjustment() {
     if (!imageDetectionEnabled || !filterEnabled) return;
     if (videoEl.dataset.sfVideoSampled) return;
     if (!videoEl.duration || videoEl.duration < VIDEO_MIN_DURATION) return;
+    if (_isVideoChannelWhitelisted(videoEl)) return;
     videoEl.dataset.sfVideoSampled = 'true';
 
     const savedTime = videoEl.currentTime;
@@ -1501,11 +1741,14 @@ function getPagePriorAdjustment() {
     if (!ctx) return;
 
     const sampleWindow = Math.min(FRAME_SAMPLE_WINDOW_SEC, Math.max(0, videoEl.duration - 0.1));
+    const windowStart = Math.min(FRAME_SKIP_START_SEC, sampleWindow * 0.5);
+    const effectiveWindow = Math.max(0, sampleWindow - windowStart);
     const seekTimes = Array.from(
       { length: FRAME_SAMPLE_COUNT },
-      (_, i) => ((i + 1) / (FRAME_SAMPLE_COUNT + 1)) * sampleWindow
+      (_, i) => windowStart + ((i + 1) / (FRAME_SAMPLE_COUNT + 1)) * effectiveWindow
     );
     const frames = [];
+    const seenHashes = new Set();
 
     try {
       for (const seekTime of seekTimes) {
@@ -1524,6 +1767,9 @@ function getPagePriorAdjustment() {
           videoEl.currentTime = seekTime;
         });
         ctx.drawImage(videoEl, 0, 0, FRAME_WIDTH, FRAME_HEIGHT);
+        const fp = _frameFingerprint(ctx, FRAME_WIDTH, FRAME_HEIGHT);
+        if (seenHashes.has(fp)) continue;
+        seenHashes.add(fp);
         frames.push(canvas.toDataURL('image/jpeg', FRAME_QUALITY));
       }
     } catch (err) {
@@ -1535,22 +1781,41 @@ function getPagePriorAdjustment() {
       if (wasPaused) videoEl.pause();
     }
 
+    if (!frames.length) return;
+
     let aiVotes = 0;
-    let totalConfidence = 0;
+    let screenshotCount = 0;
+    const confidences = [];
+    const details = [];
+
     for (const dataUri of frames) {
       try {
         const resp = await chrome.runtime.sendMessage({ type: 'classifyFrame', dataUri });
-        if (resp?.ok && resp.data?.isAiImage && (resp.data.confidence || 0) >= FRAME_MIN_CONFIDENCE) {
+        const data = resp?.data || {};
+        const conf = data.confidence || 0;
+        const style = data.style || 'unknown';
+        const skipped = !!data.skipped;
+        details.push({ conf, style, ai: !!data.isAiImage, skipped });
+
+        if (style === 'screenshot') { screenshotCount++; continue; }
+        if (skipped || style === 'flat') continue;
+        if (data.isAiImage && conf >= FRAME_MIN_CONFIDENCE) {
           aiVotes++;
-          totalConfidence += resp.data.confidence || 0;
+          confidences.push(conf);
         }
       } catch (err) { _SF_DEBUG('video-frame-classify', err); }
     }
 
-    if (aiVotes >= 2) {
-      const avgConf = Math.round(totalConfidence / aiVotes);
-      applyVideoSlop(videoEl, avgConf, 'frame-model');
-    }
+    const screenshotVeto = screenshotCount >= Math.ceil(frames.length * 0.6);
+    const avgConf = aiVotes ? Math.round(confidences.reduce((a, b) => a + b, 0) / aiVotes) : 0;
+
+    _reportVideoSignal(videoEl, 'frames', {
+      votes: screenshotVeto ? 0 : aiVotes,
+      confidences,
+      avgConf,
+      screenshotVeto,
+      details,
+    });
   }
 
   const videoObserver = new IntersectionObserver(entries => {
@@ -1569,6 +1834,7 @@ function getPagePriorAdjustment() {
   function watchVideo(vid) {
     if (!imageDetectionEnabled || !filterEnabled) return;
     if (vid.dataset.sfVideoWatching) return;
+    if (_isVideoChannelWhitelisted(vid)) return;
     vid.dataset.sfVideoWatching = 'true';
     if (!vid.crossOrigin) vid.crossOrigin = 'anonymous';
     videoObserver.observe(vid);
@@ -1581,6 +1847,7 @@ function getPagePriorAdjustment() {
     for (const vid of videos) watchVideo(vid);
 
     if (!filterEnabled) return;
+    scanPlatformAiLabels(root);
     const metaEls = root?.matches?.(VIDEO_META_SEL)
       ? [root]
       : [...(scope.querySelectorAll?.(VIDEO_META_SEL) || [])];
@@ -1636,6 +1903,8 @@ function getPagePriorAdjustment() {
       delete v.dataset.sfVideoSampled;
       delete v.dataset.sfVideoWatching;
     });
+    document.querySelectorAll('.sf-video-warn-badge').forEach(b => b.remove());
+    document.querySelectorAll('[data-sf-video-warned]').forEach(c => delete c.dataset.sfVideoWarned);
     // Clean up the YouTube block immediately so overlay and interceptor don't
     // linger while the next video loads. The scan runs after a short delay.
     cleanupYtBlock();

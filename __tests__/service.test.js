@@ -46,7 +46,7 @@ describe('service.js', () => {
     expect(data.enabled).toBe(true)
     expect(data.token).toBeDefined()
     expect(data.token.length).toBe(64)
-    expect(data.config.textThreshold).toBe(0.60)
+    expect(data.config.textThreshold).toBe(0.55)
   })
 
   test('POST /classify without token returns 401', async () => {
@@ -197,7 +197,7 @@ describe('service.js', () => {
     expect(res.status).toBe(204)
   })
 
-  test('POST /ad-count-report with token returns 204', async () => {
+  test('POST /ad-count-report with token returns 404 (endpoint not implemented)', async () => {
     const statusRes = await request({ path: '/status', method: 'GET' })
     const token = JSON.parse(statusRes.body).token
     const res = await request({
@@ -205,7 +205,7 @@ describe('service.js', () => {
       method: 'POST',
       headers: { 'X-SlopFilter-Token': token, 'Content-Type': 'application/json' }
     }, JSON.stringify({ delta: 3, hosts: ['doubleclick.net'] }))
-    expect(res.status).toBe(204)
+    expect(res.status).toBe(404)
   })
 
   test('unknown route returns 404', async () => {

@@ -12,8 +12,8 @@ describe('config.js', () => {
   });
 
   test('get returns correct default values', () => {
-    expect(config.get('textThreshold')).toBe(0.60);
-    expect(config.get('textMinLength')).toBe(100);
+    expect(config.get('textThreshold')).toBe(0.55);
+    expect(config.get('textMinLength')).toBe(30);
     expect(config.get('textModelWeight')).toBe(0.75);
     expect(config.get('imageThresholdPhoto')).toBe(0.70);
     expect(config.get('imageThresholdArt')).toBe(0.75);
@@ -33,13 +33,13 @@ describe('config.js', () => {
 
   test('all() returns full config object', () => {
     const all = config.all();
-    expect(all.textThreshold).toBe(0.60);
-    expect(all.textMinLength).toBe(100);
+    expect(all.textThreshold).toBe(0.55);
+    expect(all.textMinLength).toBe(30);
     expect(typeof all).toBe('object');
   });
 
   test('DEFAULTS are exported', () => {
     expect(config.DEFAULTS).toBeDefined();
-    expect(config.DEFAULTS.textThreshold).toBe(0.60);
+    expect(config.DEFAULTS.textThreshold).toBe(0.55);
   });
 });

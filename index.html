@@ -945,33 +945,6 @@
     }
     .step-line.active { background: var(--border-hi); }
 
-    /* Store buttons */
-    .store-btn {
-      width: 100%;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      background: var(--panel);
-      color: var(--text-2);
-      font-family: inherit;
-      font-size: 11px;
-      font-weight: 500;
-      padding: 12px 14px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      transition: border-color 0.2s, color 0.2s, background 0.2s;
-      margin-bottom: 10px;
-    }
-    .store-btn:hover {
-      border-color: var(--border-hi);
-      color: var(--text-1);
-      background: rgba(255,255,255,0.05);
-    }
-    .store-btn .store-icon { font-size: 16px; }
-    .store-btn .store-name { font-weight: 600; flex: 1; text-align: left; font-size: 12px; }
-    .store-btn .store-url  { font-size: 9px; color: var(--text-4); }
-
     .url-copy-row {
       background: var(--bg-2);
       border: 1px solid var(--border);
@@ -1146,22 +1119,158 @@
     /* ── DIM/VIV mode ── */
     body.vivid { filter: brightness(1.2); }
 
-    /* ── Step2 done button ── */
-    #step4Done {
-      width: 100%;
-      background: rgba(255,255,255,0.08);
-      border: 1px solid var(--border-hi);
-      border-radius: var(--radius-sm);
-      color: var(--text-1);
-      font-family: inherit;
-      font-size: 11px;
-      font-weight: 600;
-      padding: 10px;
-      cursor: pointer;
-      letter-spacing: 0.08em;
-      transition: background 0.2s;
+    /* ── Wizard styles ── */
+    .wizard-step-title {
+      font-size: 13px; font-weight: 700; color: var(--text-1);
+      text-align: center; margin-bottom: 16px; letter-spacing: 0.02em;
     }
-    #step4Done:hover { background: rgba(255,255,255,0.12); }
+    .wizard-browser-mockup {
+      background: var(--bg-2); border: 1px solid var(--border);
+      border-radius: var(--radius-md); overflow: hidden;
+      margin-bottom: 14px; animation: wizardFadeIn 0.4s ease both;
+    }
+    @keyframes wizardFadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .wizard-browser-bar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px; background: var(--bg-3);
+      border-bottom: 1px solid var(--border);
+    }
+    .wizard-browser-dots { display: flex; gap: 4px; flex-shrink: 0; }
+    .wizard-browser-dots span {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--text-4);
+    }
+    .wizard-browser-dots span:nth-child(1) { background: rgba(255,100,100,0.6); }
+    .wizard-browser-dots span:nth-child(2) { background: rgba(255,180,60,0.6); }
+    .wizard-browser-dots span:nth-child(3) { background: rgba(80,200,100,0.6); }
+    .wizard-browser-url {
+      flex: 1; font-family: 'JetBrains Mono', monospace; font-size: 9px;
+      color: var(--text-3); background: var(--bg-0); border-radius: 4px;
+      padding: 3px 8px; border: 1px solid var(--border);
+      white-space: nowrap; overflow: hidden;
+    }
+    .wizard-browser-url.typing::after {
+      content: '|'; animation: wizardCursor 0.8s step-end infinite;
+      color: var(--text-1);
+    }
+    @keyframes wizardCursor {
+      0%, 100% { opacity: 1; } 50% { opacity: 0; }
+    }
+    .wizard-browser-body {
+      padding: 24px 16px; display: flex; flex-direction: column;
+      align-items: center; gap: 10px; min-height: 110px; justify-content: center;
+    }
+    .wizard-extensions-icon {
+      font-size: 32px; opacity: 0.8;
+      animation: wizardBounce 2s ease-in-out infinite;
+    }
+    @keyframes wizardBounce {
+      0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); }
+    }
+    .wizard-extensions-label { font-size: 11px; color: var(--text-3); font-weight: 500; }
+    .wizard-devmode-body { align-items: flex-end; padding: 16px; }
+    .wizard-devmode-row {
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; background: var(--bg-0); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 10px 12px;
+    }
+    .wizard-devmode-label { font-size: 11px; color: var(--text-2); font-weight: 500; }
+    .wizard-toggle-track {
+      width: 36px; height: 20px; border-radius: 10px;
+      background: var(--bg-3); border: 1px solid var(--border);
+      position: relative; cursor: pointer;
+      transition: background 0.3s, border-color 0.3s;
+    }
+    .wizard-toggle-track.on {
+      background: rgba(80,200,100,0.3); border-color: rgba(80,200,100,0.5);
+    }
+    .wizard-toggle-thumb {
+      width: 14px; height: 14px; border-radius: 50%;
+      background: var(--text-3); position: absolute; top: 2px; left: 2px;
+      transition: left 0.3s, background 0.3s;
+    }
+    .wizard-toggle-track.on .wizard-toggle-thumb {
+      left: 18px; background: rgba(80,200,100,0.9);
+    }
+    .wizard-load-body { padding: 16px; gap: 12px; }
+    .wizard-load-btn {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      background: var(--bg-0); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 8px 14px;
+      font-size: 11px; color: var(--text-2); font-weight: 500; font-family: inherit;
+      animation: wizardPulseBtn 2s ease-in-out infinite;
+    }
+    @keyframes wizardPulseBtn {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); }
+      50% { box-shadow: 0 0 0 3px rgba(255,255,255,0.06); }
+    }
+    .wizard-folder-select {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--bg-0); border: 1px solid var(--border-hi);
+      border-radius: var(--radius-sm); padding: 8px 12px; width: 100%;
+      opacity: 0; transform: translateY(6px);
+      transition: opacity 0.4s, transform 0.4s;
+    }
+    .wizard-folder-select.show { opacity: 1; transform: translateY(0); }
+    .wizard-folder-icon { font-size: 16px; }
+    .wizard-folder-path {
+      font-family: 'JetBrains Mono', monospace; font-size: 9px;
+      color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .wizard-tip {
+      font-size: 10px; color: var(--text-4); text-align: center;
+      line-height: 1.5; margin-bottom: 16px; padding: 0 8px;
+    }
+    .wizard-tip code {
+      font-family: 'JetBrains Mono', monospace; font-size: 9px;
+      background: var(--bg-2); padding: 1px 5px; border-radius: 4px;
+      border: 1px solid var(--border); color: var(--text-3);
+    }
+    .wizard-next-btn, .wizard-done-btn {
+      width: 100%; background: rgba(255,255,255,0.08);
+      border: 1px solid var(--border-hi); border-radius: var(--radius-sm);
+      color: var(--text-1); font-family: inherit; font-size: 11px;
+      font-weight: 600; padding: 10px; cursor: pointer;
+      letter-spacing: 0.08em;
+      transition: background 0.2s, transform 0.15s;
+    }
+    .wizard-next-btn:hover, .wizard-done-btn:hover { background: rgba(255,255,255,0.12); }
+    .wizard-next-btn:active, .wizard-done-btn:active { transform: scale(0.98); }
+    .wizard-success-title { color: rgba(80,200,100,0.9); }
+    .wizard-success-icon {
+      display: flex; justify-content: center; margin-bottom: 14px;
+      color: rgba(80,200,100,0.8);
+      animation: wizardCheckIn 0.5s cubic-bezier(0.34,1.56,0.64,1) both;
+    }
+    @keyframes wizardCheckIn {
+      from { transform: scale(0); opacity: 0; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+    .wizard-success-text {
+      font-size: 11px; color: var(--text-3); text-align: center;
+      line-height: 1.6; margin-bottom: 20px;
+    }
+    .wizard-screenshot-wrap {
+      background: var(--bg-2); border: 1px solid var(--border);
+      border-radius: var(--radius-md); overflow: hidden;
+      margin-bottom: 14px; animation: wizardFadeIn 0.4s ease both;
+      max-height: 260px; display: flex; align-items: center; justify-content: center;
+    }
+    .wizard-screenshot-wrap img {
+      max-width: 100%; max-height: 260px; object-fit: contain;
+      display: block;
+    }
+    .wizard-screenshot-caption {
+      font-size: 10px; color: var(--text-4); text-align: center;
+      margin-top: -8px; margin-bottom: 14px; line-height: 1.5;
+    }
+    .wizard-screenshot-pair {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      margin-bottom: 14px;
+    }
+    .wizard-screenshot-pair .wizard-screenshot-wrap { margin-bottom: 0; }
   </style>
 </head>
 <body>
@@ -1495,47 +1604,85 @@
 
   <!-- ── Install Modal ── -->
   <div id="installModal">
-    <div class="modal-panel" style="width:400px; margin:0 16px;">
+    <div class="modal-panel" style="width:420px; margin:0 16px;">
       <div class="modal-header">
-        <div class="modal-title">INSTALL BROWSER EXTENSION</div>
+        <div class="modal-title">LOAD LOCAL EXTENSION</div>
         <button id="modalClose" class="modal-close">✕</button>
       </div>
 
       <div class="steps-indicator">
         <div class="step-dot active" id="dot1">1</div>
         <div class="step-line" id="line1"></div>
-        <div class="step-dot" id="dot2">✓</div>
+        <div class="step-dot" id="dot2">2</div>
+        <div class="step-line" id="line2"></div>
+        <div class="step-dot" id="dot3">3</div>
+        <div class="step-line" id="line3"></div>
+        <div class="step-dot" id="dot4">4</div>
+        <div class="step-line" id="line4"></div>
+        <div class="step-dot" id="dot5">✓</div>
       </div>
 
+      <!-- Step 1: Open extensions page -->
       <div class="step active" id="step1">
-        <div style="font-size:12px; font-weight:600; color:var(--text-1); margin-bottom:14px; text-align:center;">Choose your browser</div>
-        <button id="openChromeStore" class="store-btn">
-          <span class="store-icon">⬡</span>
-          <span class="store-name">Chrome · Edge · Brave · Vivaldi</span>
-          <span class="store-url">chromewebstore.google.com</span>
-        </button>
-        <button id="openFirefoxStore" class="store-btn" style="margin-bottom:0;">
-          <span class="store-icon">🦊</span>
-          <span class="store-name">Firefox</span>
-          <span class="store-url">addons.mozilla.org</span>
-        </button>
-        <p style="font-size:10px; color:var(--text-3); text-align:center; margin-top:12px; line-height:1.6;">A store tab will open. If it doesn't appear, use the copy button in the next step.</p>
+        <div class="wizard-step-title">Open your browser's extension page</div>
+        <div class="wizard-browser-mockup">
+          <div class="wizard-browser-bar">
+            <div class="wizard-browser-dots"><span></span><span></span><span></span></div>
+            <div class="wizard-browser-url" id="wizardUrlText">chrome://extensions</div>
+          </div>
+          <div class="wizard-browser-body">
+            <div class="wizard-extensions-icon">🧩</div>
+            <div class="wizard-extensions-label">Extensions</div>
+          </div>
+        </div>
+        <div class="wizard-tip">Type <code>chrome://extensions</code> or <code>brave://extensions</code> in your browser's address bar</div>
+        <button class="wizard-next-btn" id="wizardNext1">NEXT →</button>
       </div>
 
+      <!-- Step 2: Enable Developer mode -->
       <div class="step" id="step2">
-        <div style="text-align:center; padding:8px 0 14px;">
-          <div style="font-size:28px; margin-bottom:10px; opacity:0.7;">◈</div>
-          <div style="font-size:14px; font-weight:700; color:var(--text-1); margin-bottom:8px;" id="step2Title">ADD TO BROWSER</div>
-          <p style="font-size:11px; color:var(--text-3); line-height:1.6; margin-bottom:14px;">
-            In the store tab, click <span style="color:var(--text-1); font-weight:600;" id="step2ActionLabel">Add to Browser</span> and confirm the prompt.
-            Return here when done — social media filtering and AI Image Detection will activate automatically.
-          </p>
+        <div class="wizard-step-title">Enable Developer mode</div>
+        <div class="wizard-screenshot-wrap">
+          <img src="processes/Screenshot 2026-05-28 122533.png" alt="Developer mode toggle">
         </div>
-        <div class="url-copy-row">
-          <span id="step2StoreUrl">chromewebstore.google.com/…/slopprox</span>
-          <button id="copyExtUrl" class="copy-btn">COPY</button>
+        <div class="wizard-tip">Toggle the <strong>Developer mode</strong> switch in the top-right corner of the extensions page</div>
+        <button class="wizard-next-btn" id="wizardNext2">NEXT →</button>
+      </div>
+
+      <!-- Step 3: Load unpacked -->
+      <div class="step" id="step3">
+        <div class="wizard-step-title">Click Load unpacked</div>
+        <div class="wizard-screenshot-wrap">
+          <img src="processes/Screenshot 2026-05-28 122606.png" alt="Load unpacked button">
         </div>
-        <button id="step4Done">DONE</button>
+        <div class="wizard-tip">Click the <strong>Load unpacked</strong> button that appears after enabling Developer mode</div>
+        <button class="wizard-next-btn" id="wizardNext3">NEXT →</button>
+      </div>
+
+      <!-- Step 4: Select folder -->
+      <div class="step" id="step4">
+        <div class="wizard-step-title">Select the extension folder</div>
+        <div class="wizard-screenshot-wrap">
+          <img src="processes/Screenshot 2026-05-28 122657.png" alt="Select extension folder">
+        </div>
+        <div class="wizard-tip">In the file picker, navigate to this repo and select the <code>extension</code> folder, then click <strong>Select Folder</strong></div>
+        <button class="wizard-next-btn" id="wizardNext4">NEXT →</button>
+      </div>
+
+      <!-- Step 5: Success -->
+      <div class="step" id="step5">
+        <div class="wizard-step-title wizard-success-title">Extension loaded!</div>
+        <div class="wizard-success-icon">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+            <polyline points="22 4 12 14.01 9 11.01"/>
+          </svg>
+        </div>
+        <div class="wizard-success-text">
+          SlopProx extension is now active in your browser.<br>
+          Social media filtering &amp; AI image detection are ready.
+        </div>
+        <button class="wizard-done-btn" id="wizardDoneBtn">DONE</button>
       </div>
     </div>
   </div>
@@ -1910,8 +2057,6 @@ window.addEventListener('load', () => {
   let extensionInstalled = false;
   let proxyEnabled = false;
   let recentlyShown = new Set();
-  const STORE_URL         = 'https://chromewebstore.google.com/detail/slopprox/nfbpghkbijdkkfbceienbgbjkeobglib';
-  const FIREFOX_STORE_URL = 'https://addons.mozilla.org/en-US/firefox/addon/slopprox/';
   let _checkingUpdates = false;
 
   // ── Startup overlay ───────────────────────────────────────────────
@@ -2352,7 +2497,6 @@ window.addEventListener('load', () => {
   document.getElementById('privacyModalClose').addEventListener('click',  () => closeModal('privacyModal'));
   document.getElementById('termsModalClose').addEventListener('click',    () => closeModal('termsModal'));
   document.getElementById('settingsModalClose').addEventListener('click', () => closeModal('settingsModal'));
-  document.getElementById('modalClose').addEventListener('click',         () => closeModal('installModal'));
 
   ['aboutModal','privacyModal','termsModal','settingsModal'].forEach(id => {
     document.getElementById(id).addEventListener('click', e => { if (e.target === document.getElementById(id)) closeModal(id); });
@@ -2364,16 +2508,19 @@ window.addEventListener('load', () => {
 
   // ── Install modal ─────────────────────────────────────────────────
   let modalOpen = false;
-  let _selectedStoreUrl = STORE_URL;
   const installModal = document.getElementById('installModal');
+  const WIZARD_STEPS = 5;
 
   function goToStep(n) {
-    [1, 2].forEach(i => {
+    for (let i = 1; i <= WIZARD_STEPS; i++) {
       document.getElementById('step' + i).classList.toggle('active', i === n);
       const dot = document.getElementById('dot' + i);
-      dot.className = 'step-dot' + (i === n ? ' active' : i < n ? ' done' : '');
-    });
-    document.getElementById('line1').className = 'step-line' + (n > 1 ? ' active' : '');
+      if (dot) dot.className = 'step-dot' + (i === n ? ' active' : i < n ? ' done' : '');
+    }
+    for (let i = 1; i < WIZARD_STEPS; i++) {
+      const line = document.getElementById('line' + i);
+      if (line) line.className = 'step-line' + (n > i ? ' active' : '');
+    }
   }
 
   function openInstallModal() {
@@ -2381,37 +2528,35 @@ window.addEventListener('load', () => {
     modalOpen = true;
     goToStep(1);
     installModal.classList.add('open');
+    // Trigger step 1 URL typing animation
+    setTimeout(() => {
+      const urlText = document.getElementById('wizardUrlText');
+      if (urlText) urlText.classList.add('typing');
+    }, 400);
   }
 
-  function closeInstallModal() { installModal.classList.remove('open'); modalOpen = false; }
+  function closeInstallModal() {
+    uiSound('back');
+    installModal.classList.remove('open');
+    modalOpen = false;
+    // Reset wizard animations so they replay next time
+    setTimeout(() => {
+      const urlText = document.getElementById('wizardUrlText');
+      if (urlText) urlText.classList.remove('typing');
+    }, 300);
+  }
 
   document.getElementById('installExtBtn').addEventListener('click', () => { uiSound('confirm'); openInstallModal(); });
+
+  document.getElementById('modalClose').addEventListener('click', () => closeInstallModal());
   installModal.addEventListener('click', e => { if (e.target === installModal) closeInstallModal(); });
 
-  function _chooseStore(isFirefox) {
-    const url        = isFirefox ? FIREFOX_STORE_URL : STORE_URL;
-    const ipcChannel = isFirefox ? 'install-extension-firefox' : 'install-extension';
-    const label      = isFirefox ? 'Add to Firefox' : 'Add to Chrome';
-    const display    = isFirefox ? 'addons.mozilla.org/…/slopprox' : 'chromewebstore.google.com/…/slopprox';
-    _selectedStoreUrl = url;
-    document.getElementById('step2Title').textContent       = isFirefox ? 'ADD TO FIREFOX' : 'ADD TO CHROME';
-    document.getElementById('step2ActionLabel').textContent = label;
-    document.getElementById('step2StoreUrl').textContent    = display;
-    api.send(ipcChannel);
-    goToStep(2);
-  }
+  document.getElementById('wizardNext1').addEventListener('click', () => { uiSound('tap'); goToStep(2); });
+  document.getElementById('wizardNext2').addEventListener('click', () => { uiSound('tap'); goToStep(3); });
+  document.getElementById('wizardNext3').addEventListener('click', () => { uiSound('tap'); goToStep(4); });
+  document.getElementById('wizardNext4').addEventListener('click', () => { uiSound('tap'); goToStep(5); });
 
-  document.getElementById('openChromeStore').addEventListener('click',  () => { uiSound('confirm'); _chooseStore(false); });
-  document.getElementById('openFirefoxStore').addEventListener('click', () => { uiSound('confirm'); _chooseStore(true);  });
-
-  document.getElementById('copyExtUrl').addEventListener('click', e => {
-    uiSound('data');
-    navigator.clipboard.writeText(_selectedStoreUrl);
-    e.target.textContent = 'COPIED!';
-    setTimeout(() => { e.target.textContent = 'COPY'; }, 1500);
-  });
-
-  document.getElementById('step4Done').addEventListener('click', () => {
+  document.getElementById('wizardDoneBtn').addEventListener('click', () => {
     uiSound('success');
     api.send('mark-extension-installed');
     closeInstallModal();

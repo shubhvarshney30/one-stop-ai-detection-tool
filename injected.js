@@ -72,8 +72,9 @@
 
   // ── Shared detect-row HTML (mirrors content.js _detectRowHtml) ──
   function _detectRowHtml(label, confidence, method) {
+    const svg = `<svg viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:14px;height:14px;"><rect x="1" y="1" width="20" height="20" rx="5" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/><path d="M6 8 L11 5 L16 8 L16 14 L11 17 L6 14 Z" stroke="rgba(255,255,255,0.9)" stroke-width="1.5" fill="none" stroke-linejoin="round"/><circle cx="11" cy="11" r="2" fill="rgba(255,255,255,0.9)"/></svg>`;
     return `<div class="sf-detect-row">
-      <span class="sf-detect-icon"><span class="sf-icon-chev">&gt;</span><span class="sf-icon-cur">_</span></span>
+      <span class="sf-detect-icon">${svg}</span>
       <span class="sf-detect-label">${label}</span>
       <span class="sf-detect-conf">${confidence}%</span>
       ${method ? `<span class="sf-detect-method">${method}</span>` : ''}
@@ -337,7 +338,7 @@
 
     const badge = document.createElement('div');
     badge.className = 'sf-yt-feed-badge';
-    badge.textContent = '>_ AI-disclosed';
+    badge.innerHTML = '<span style="opacity:0.7;margin-right:4px;">&#x2B22;</span> AI-DISCLOSED';
     card.style.position = 'relative';
     card.appendChild(badge);
     reportYoutubeBlock();
@@ -396,8 +397,9 @@
     const overlay = document.createElement('div');
     overlay.id = 'sf-yt-overlay';
     overlay.className = 'sf-yt-overlay';
+    const svgLarge = `<svg viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:32px;height:32px;"><rect x="1" y="1" width="20" height="20" rx="5" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/><path d="M6 8 L11 5 L16 8 L16 14 L11 17 L6 14 Z" stroke="rgba(255,255,255,0.9)" stroke-width="1.5" fill="none" stroke-linejoin="round"/><circle cx="11" cy="11" r="2" fill="rgba(255,255,255,0.9)"/></svg>`;
     overlay.innerHTML =
-      '<div class="sf-yt-ov-icon"><span class="sf-icon-chev">&gt;</span><span class="sf-icon-cur">_</span></div>' +
+      '<div class="sf-yt-ov-icon">' + svgLarge + '</div>' +
       '<div class="sf-yt-ov-title">AI-Disclosed Content</div>' +
       '<div class="sf-yt-ov-sub">The creator has labeled this video as containing ' +
       'altered or synthetic (AI-generated) content.</div>' +

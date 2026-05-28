@@ -219,11 +219,11 @@ function isExtensionInstalled() {
 }
 
 function installExtension() {
-  shell.openExternal(CHROME_WEB_STORE_URL).catch(err => logger.logError(err));
+  openBrowserExtensionsPage(() => {});
 }
 
 function installFirefoxExtension() {
-  shell.openExternal(FIREFOX_ADDON_URL).catch(err => logger.logError(err));
+  openBrowserExtensionsPage(() => {});
 }
 
 // ── Image model loading ───────────────────────────────────────────
@@ -326,6 +326,7 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 560, height: 720,
     frame: false, resizable: false,
+    icon: path.join(__dirname, 'icon.png'),
     backgroundColor: '#080d09',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -512,9 +513,8 @@ ipcMain.on('mark-extension-installed', () => {
   safeSend('extension-installed', true);
 });
 ipcMain.on('open-extension-folder', () => {
-  const dest = extDestPath || getExtDestPath();
-  if (fs.existsSync(path.join(dest, 'manifest.json'))) shell.showItemInFolder(dest);
-  else shell.openExternal(CHROME_WEB_STORE_URL).catch(() => {});
+  const src = getExtSourcePath();
+  shell.showItemInFolder(src);
 });
 
 ipcMain.on('reset-all', () => {

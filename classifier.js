@@ -1469,5 +1469,5 @@ function isImageModelReady() { return _isImageModelReady; }
 function isTextModel2Ready() { return isModel2Ready; }
 
 module.exports = {
-  getSlopScore, isAiSlop, loadModel, loadImageModel, isAiImage, isImageModelReady, isTextModel2Ready,
+  getSlopScore, getStylometricScore, _parseModelConf, isAiSlop, loadModel, loadImageModel, isAiImage, isImageModelReady, isTextModel2Ready,
 };

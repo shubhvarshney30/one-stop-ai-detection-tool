@@ -12,27 +12,27 @@
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --bg:       #080d09;
-      --bg2:      #0d1610;
-      --bg3:      #111d13;
-      --panel:    #060d07;
-      --border:   #2a4d2e;
-      --border2:  #3d7044;
-      --green:    #6db88a;
-      --green-b:  #9dd4b0;
-      --green-d:  #4a8a62;
-      --green-g:  #060d07;
-      --magenta:  #b84fa0;
-      --magenta-b:#d070be;
-      --magenta-d:#6b2960;
-      --red:      #c06060;
-      --cyan:     #5ab8b0;
-      --orange:   #c47840;
-      --yellow:   #b09030;
-      --pink:     #c05080;
-      --purple:   #7060b0;
-      --blue:     #5080b8;
-      --violet:   #9d86e0;
+      --bg:       #050505;
+      --bg2:      #0A0A0A;
+      --bg3:      #111111;
+      --panel:    #0A0A0A;
+      --border:   rgba(255,255,255,0.08);
+      --border2:  rgba(255,255,255,0.14);
+      --green:    #FFFFFF;
+      --green-b:  #FFFFFF;
+      --green-d:  #7A7A7A;
+      --green-g:  #111111;
+      --magenta:  #FFFFFF;
+      --magenta-b:#FFFFFF;
+      --magenta-d:#444444;
+      --red:      #ff6b6b;
+      --cyan:     #B4B4B4;
+      --orange:   #B4B4B4;
+      --yellow:   #B4B4B4;
+      --pink:     #B4B4B4;
+      --purple:   #B4B4B4;
+      --blue:     #B4B4B4;
+      --violet:   #B4B4B4;
     }
 
     html { height: 100%; }
@@ -43,7 +43,7 @@
       flex-direction: column;
       background: var(--bg);
       color: var(--green);
-      font-family: 'JetBrains Mono', 'Cascadia Code', 'Consolas', 'Courier New', monospace;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 12px;
       line-height: 1.5;
       overflow: hidden;
@@ -138,20 +138,8 @@
       flex-shrink: 0;
       letter-spacing: -0.04em;
     }
-    .sigil-chevron {
-      color: var(--magenta);
-      text-shadow:
-        0 0 12px rgba(204,34,170,0.75),
-        0 0 28px rgba(204,34,170,0.3);
-    }
-    .sigil-cursor {
-      color: var(--green-b);
-      text-shadow:
-        0 0 10px rgba(68,255,119,0.7),
-        0 0 22px rgba(68,255,119,0.25);
-      animation: blink-cursor 1.1s step-end infinite;
-    }
-    @keyframes blink-cursor { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+    .sigil-chevron { color: var(--magenta); }
+    .sigil-cursor { color: var(--green-b); }
 
     .header-text { flex: 1; }
 
@@ -160,11 +148,10 @@
       font-weight: 700;
       color: var(--green-b);
       letter-spacing: 0.22em;
-      text-shadow: 0 0 16px rgba(68,255,119,0.4);
       line-height: 1.1;
     }
     /* Magenta accent on first letter */
-    .header-title .accent { color: var(--magenta); text-shadow: 0 0 14px rgba(204,34,170,0.6); }
+    .header-title .accent { color: var(--magenta); }
 
     .header-tagline {
       font-size: 9px;
@@ -321,6 +308,7 @@
       padding: 0 12px;
       line-height: 1.55;
       font-size: 11px;
+      font-family: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
       border-left: 2px solid transparent;
       transition: background .06s;
     }
@@ -377,13 +365,6 @@
       content: '';
       position: fixed;
       inset: 0;
-      background: repeating-linear-gradient(
-        to bottom,
-        transparent 0px,
-        transparent 1px,
-        rgba(0, 0, 0, 0.04) 1px,
-        rgba(0, 0, 0, 0.04) 2px
-      );
       pointer-events: none;
       z-index: 9999;
     }
@@ -411,11 +392,15 @@
   <div class="header-panel">
     <div class="header-identity">
       <div class="header-sigil">
-        <span class="sigil-chevron">&gt;</span><span class="sigil-cursor">_</span>
+        <svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:24px;height:24px;">
+          <rect x="0.75" y="0.75" width="16.5" height="16.5" rx="4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+          <path d="M5 7 L9 4.5 L13 7 L13 11.5 L9 14 L5 11.5 Z" stroke="rgba(255,255,255,0.75)" stroke-width="1.2" fill="none" stroke-linejoin="round"/>
+          <circle cx="9" cy="9" r="1.5" fill="rgba(255,255,255,0.75)"/>
+        </svg>
       </div>
       <div class="header-text">
         <div class="header-title">
-          <span class="accent">S</span>LOPPROX
+          SLOPPROX
         </div>
         <div class="header-tagline">Live debug log</div>
       </div>
@@ -450,7 +435,11 @@
   <div class="log-area" id="logArea">
     <div class="empty" id="emptyState">
       <div class="empty-prompt">
-        <span class="ep-chev">&gt;</span><span class="ep-cur">_</span>
+        <svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:32px;height:32px;opacity:0.5;">
+          <rect x="0.75" y="0.75" width="16.5" height="16.5" rx="4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+          <path d="M5 7 L9 4.5 L13 7 L13 11.5 L9 14 L5 11.5 Z" stroke="rgba(255,255,255,0.75)" stroke-width="1.2" fill="none" stroke-linejoin="round"/>
+          <circle cx="9" cy="9" r="1.5" fill="rgba(255,255,255,0.75)"/>
+        </svg>
       </div>
       <div>AWAITING SIGNAL INPUT</div>
     </div>
@@ -619,7 +608,8 @@
       if (!existing) {
         const el = document.createElement('div');
         el.className = 'empty';
-        el.innerHTML = `<div class="empty-prompt"><span class="ep-chev">&gt;</span><span class="ep-cur">_</span></div><div>${
+        const svg = `<svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:32px;height:32px;opacity:0.5;"><rect x="0.75" y="0.75" width="16.5" height="16.5" rx="4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/><path d="M5 7 L9 4.5 L13 7 L13 11.5 L9 14 L5 11.5 Z" stroke="rgba(255,255,255,0.75)" stroke-width="1.2" fill="none" stroke-linejoin="round"/><circle cx="9" cy="9" r="1.5" fill="rgba(255,255,255,0.75)"/></svg>`;
+        el.innerHTML = `<div class="empty-prompt">${svg}</div><div>${
           searchTerm       ? 'NO MATCHES' :
           activeFilter === 'all' ? 'AWAITING SIGNAL INPUT' :
           `NO ${activeFilter.toUpperCase()} EVENTS`

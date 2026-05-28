@@ -80,4 +80,18 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       .catch(() => respond({ ok: false }));
     return true;
   }
+
+  if (msg.type === 'classifyFrame') {
+    _ensureToken()
+      .then(() => fetch(BASE + '/classify-frame', {
+        method: 'POST',
+        body: msg.dataUri,
+        headers: _tokenHeaders(),
+        signal: AbortSignal.timeout(20000),
+      }))
+      .then(r => r.ok ? r.json() : null)
+      .then(data => respond(data ? { ok: true, data } : { ok: false }))
+      .catch(() => respond({ ok: false }));
+    return true;
+  }
 });

@@ -5,13 +5,13 @@
 
 const http   = require('http');
 const crypto = require('crypto');
-const { isAiSlop, isAiImage } = require('./classifier');
+const { isAiSlop, isAiImage, isAiImageFromBuffer } = require('./classifier');
 const { debugLog, logError } = require('./logger');
 const state  = require('./state');
 const counts = require('./counts');
 const config = require('./config');
 
-const PORT = 8083;
+const PORT = Number(process.env.SLOPBLOCK_PORT) || 8083;
 let server = null;
 
 // ── Startup request token ──────────────────────────────────────────
@@ -113,7 +113,7 @@ function start(safeSend) {
     // ── Token validation ───────────────────────────────────────────
     const incomingToken = req.headers['x-slopfilter-token'] || '';
     const tokenRequired = req.method === 'POST' && (
-      req.url === '/classify' || req.url === '/classify-image' || req.url === '/youtube-block'
+      req.url === '/classify' || req.url === '/classify-image' || req.url === '/classify-frame' || req.url === '/youtube-block'
     );
     if (tokenRequired && incomingToken !== SERVICE_TOKEN) {
       res.writeHead(401); res.end(); return;
@@ -211,6 +211,60 @@ function start(safeSend) {
           let _imgHost = imageUrl; try { _imgHost = new URL(imageUrl).hostname; } catch (_) {}
           safeSend('classification-entry', { ts: Date.now(), type: 'image', outcome: isAi ? 'blocked' : 'passed', target: _imgHost, confidence: Math.round(score * 100) });
           debugLog(`Image [${isAi ? 'AI' : 'real'} ${Math.round(score * 100)}% style=${style} thresh=${threshold}]: ${imageUrl.slice(0, 80)}`);
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ isAiImage: isAi, confidence: Math.round(score * 100), method: 'model', style }));
+        } catch (err) {
+          logError(err);
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ isAiImage: false, confidence: 0 }));
+        }
+      });
+      return;
+    }
+
+    // ── POST /classify-frame ───────────────────────────────────────
+    // Accepts a base64 data URI captured from a <video> canvas snapshot.
+    if (req.method === 'POST' && req.url === '/classify-frame') {
+      if (!_imageBucket.take()) { res.writeHead(429); res.end(); return; }
+      let body = '';
+      req.on('data', chunk => {
+        body += chunk;
+        if (body.length > 300_000) { res.writeHead(413); res.end(); req.destroy(); return; }
+      });
+      req.on('end', async () => {
+        if (res.destroyed) return;
+
+        if (!state.FILTER_ENABLED || !state.IMAGE_DETECTION_ENABLED) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ isAiImage: false, confidence: 0 }));
+          return;
+        }
+
+        try {
+          const dataUri = body.trim();
+          if (!dataUri.startsWith('data:image/')) {
+            res.writeHead(400); res.end(); return;
+          }
+          const base64 = dataUri.split(',')[1];
+          if (!base64) { res.writeHead(400); res.end(); return; }
+          const imageBuffer = Buffer.from(base64, 'base64');
+
+          state.imagesAnalyzed++;
+          safeSend('images-analyzed', state.imagesAnalyzed);
+          counts.schedule(state);
+
+          const { score, style } = await isAiImageFromBuffer(imageBuffer);
+          const threshold = style === 'photo'
+            ? config.get('imageThresholdPhoto')
+            : config.get('imageThresholdArt');
+          const isAi = score > threshold;
+          if (isAi) {
+            state.imagesBlocked++;
+            safeSend('images-count', state.imagesBlocked);
+            counts.schedule(state);
+          }
+          safeSend('classification-entry', { ts: Date.now(), type: 'image', outcome: isAi ? 'blocked' : 'passed', target: 'video frame', confidence: Math.round(score * 100) });
+          debugLog(`Frame [${isAi ? 'AI' : 'real'} ${Math.round(score * 100)}% style=${style} thresh=${threshold}]`);
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ isAiImage: isAi, confidence: Math.round(score * 100), method: 'model', style }));
         } catch (err) {

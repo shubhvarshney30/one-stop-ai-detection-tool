@@ -3,6 +3,8 @@ const http = require('http')
 jest.mock('../logger', () => ({ debugLog: () => {}, logError: () => {} }))
 jest.mock('../counts', () => ({ schedule: () => {} }))
 
+process.env.SLOPBLOCK_PORT = '18083'
+
 const state = {
   FILTER_ENABLED: true,
   AD_BLOCKING_ENABLED: true,
@@ -84,7 +86,7 @@ describe('service.js', () => {
       path: '/classify',
       method: 'POST',
       headers: { 'X-SlopFilter-Token': token, 'Content-Type': 'text/plain' }
-    }, 'In this comprehensive guide we will delve into the nuanced approach of unlocking your potential with best practices')
+    }, "In today's digital landscape, let me walk you through a comprehensive guide to unlock your full potential. Whether you are a beginner or expert, this is why you need to delve into these best practices and game-changing strategies.")
     expect(res.status).toBe(200)
     const data = JSON.parse(res.body)
     expect(data.isSlop).toBe(true)
@@ -206,6 +208,26 @@ describe('service.js', () => {
       headers: { 'X-SlopFilter-Token': token, 'Content-Type': 'application/json' }
     }, JSON.stringify({ delta: 3, hosts: ['doubleclick.net'] }))
     expect(res.status).toBe(404)
+  })
+
+  test('POST /classify-frame without token returns 401', async () => {
+    const res = await request({
+      path: '/classify-frame',
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' }
+    }, 'data:image/jpeg;base64,/9j/4AAQ')
+    expect(res.status).toBe(401)
+  })
+
+  test('POST /classify-frame with invalid body returns 400', async () => {
+    const statusRes = await request({ path: '/status', method: 'GET' })
+    const token = JSON.parse(statusRes.body).token
+    const res = await request({
+      path: '/classify-frame',
+      method: 'POST',
+      headers: { 'X-SlopFilter-Token': token, 'Content-Type': 'text/plain' }
+    }, 'not-a-data-uri')
+    expect(res.status).toBe(400)
   })
 
   test('unknown route returns 404', async () => {

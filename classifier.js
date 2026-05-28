@@ -1137,6 +1137,10 @@ function _getExifSignal(metadata) {
 //   photo   → 0.70
 //   anime / unknown → 0.75  (harder threshold for stylised content)
 async function isAiImage(imageUrl) {
+  const urlScore = _checkAiUrl(imageUrl);
+  if (urlScore !== null) {
+    return { score: urlScore, style: 'unknown' };
+  }
   if (!_isImageModelReady) return { score: 0, style: 'unknown' };
   return new Promise((resolve, reject) => {
     IMAGE_QUEUE.push({ imageUrl, resolve, reject });
@@ -1144,13 +1148,25 @@ async function isAiImage(imageUrl) {
   });
 }
 
+async function isAiImageFromBuffer(buffer) {
+  if (!_isImageModelReady) return { score: 0, style: 'unknown' };
+  if (!buffer?.length) return { score: 0, style: 'unknown' };
+  return new Promise((resolve, reject) => {
+    IMAGE_QUEUE.push({ buffer, resolve, reject });
+    _drainImageQueue();
+  });
+}
+
 function _drainImageQueue() {
   if (activeImageJobs >= MAX_IMG_CONCURRENT || IMAGE_QUEUE.length === 0) return;
-  const { imageUrl, resolve, reject } = IMAGE_QUEUE.shift();
+  const job = IMAGE_QUEUE.shift();
   activeImageJobs++;
-  _runImageClassify(imageUrl)
-    .then(resolve)
-    .catch(reject)
+  const run = job.buffer
+    ? _runImageClassifyBuffer(job.buffer)
+    : _runImageClassify(job.imageUrl);
+  run
+    .then(job.resolve)
+    .catch(job.reject)
     .finally(() => { activeImageJobs--; _drainImageQueue(); });
 }
 
@@ -1177,15 +1193,26 @@ async function _runImageClassify(imageUrl) {
     return result;
   }
 
-  try {
-    // ── Fetch once ────────────────────────────────────────────────
-    const buf = await _fetchImageBuffer(imageUrl).catch(() => null);
+  const buf = await _fetchImageBuffer(imageUrl).catch(() => null);
+  return _classifyImageBuffer(buf, cacheKey, imageUrl, imageUrl);
+}
 
+async function _runImageClassifyBuffer(buffer) {
+  const cacheKey = 'buf:' + crypto.createHash('sha256').update(buffer).digest('hex').slice(0, 24);
+  return _classifyImageBuffer(buffer, cacheKey, 'video frame', null);
+}
+
+async function _classifyImageBuffer(buf, cacheKey, logLabel, urlFallback = null) {
+  if (imageClassificationCache.has(cacheKey)) {
+    return imageClassificationCache.get(cacheKey);
+  }
+
+  try {
     // ── Pass 1: C2PA manifest ─────────────────────────────────────
     if (buf) {
       const c2pa = _checkC2PA(buf);
       if (c2pa === 'ai_generated') {
-        debugLog(`C2PA: AI-generation manifest confirmed — ${imageUrl.slice(0, 80)}`);
+        debugLog(`C2PA: AI-generation manifest confirmed — ${String(logLabel).slice(0, 80)}`);
         const result = { score: 1.0, style: 'unknown' };
         imageClassificationCache.set(cacheKey, result);
         return result;
@@ -1196,7 +1223,7 @@ async function _runImageClassify(imageUrl) {
     if (buf) {
       const pngChunk = _checkPNGChunks(buf);
       if (pngChunk === 'ai_generated') {
-        debugLog(`PNG chunks: AI generator parameters found — ${imageUrl.slice(0, 80)}`);
+        debugLog(`PNG chunks: AI generator parameters found — ${String(logLabel).slice(0, 80)}`);
         const result = { score: 0.99, style: 'unknown' };
         imageClassificationCache.set(cacheKey, result);
         return result;
@@ -1217,7 +1244,7 @@ async function _runImageClassify(imageUrl) {
 
     // ── Stage 1: Screenshot router ────────────────────────────────
     if (_isScreenshotFromShared(shared)) {
-      debugLog(`[Router] Screenshot detected — skipping ML — ${imageUrl.slice(0, 60)}`);
+      debugLog(`[Router] Screenshot detected — skipping ML — ${String(logLabel).slice(0, 60)}`);
       const result = { score: 0, style: 'screenshot' };
       imageClassificationCache.set(cacheKey, result);
       return result;
@@ -1232,7 +1259,7 @@ async function _runImageClassify(imageUrl) {
 
     // Hard veto: camera EXIF + high natural noise = real photo, skip ML
     if (hasCamera && lapScore > 0.60) {
-      debugLog(`[Veto] Camera EXIF + high Lap → definitely real — ${imageUrl.slice(0, 60)}`);
+      debugLog(`[Veto] Camera EXIF + high Lap → definitely real — ${String(logLabel).slice(0, 60)}`);
       const result = { score: 0.05, style: 'photo' };
       imageClassificationCache.set(cacheKey, result);
       return result;
@@ -1240,20 +1267,20 @@ async function _runImageClassify(imageUrl) {
 
     // ── Stage 3: Style detection from shared pixels ───────────────
     const style = _detectStyleFromShared(shared);
-    debugLog(`[Style] ${style} — ${imageUrl.slice(0, 60)}`);
+    debugLog(`[Style] ${style} — ${String(logLabel).slice(0, 60)}`);
 
     // ── Stage 4: ML detectors ────────────────────────────────────
-    // Build a RawImage from the already-decoded shared pixels — no HTTP
-    // re-fetch, no JPEG re-encode, no data URL. The pipeline's internal
-    // ImageProcessor handles resizing to the model's expected input size.
-    // Fallback to the original URL if shared decode failed.
-    let modelInput = imageUrl;
+    let modelInput = urlFallback;
     if (shared) {
       try {
         const { RawImage } = await import('@huggingface/transformers');
-        // shared.px is a 3-channel (RGB) Buffer after removeAlpha()
         modelInput = new RawImage(new Uint8ClampedArray(shared.px), shared.W, shared.H, 3);
-      } catch (_) { /* keep URL fallback */ }
+      } catch (_) { /* keep urlFallback when set */ }
+    }
+    if (!modelInput) {
+      const result = { score: 0, style: 'unknown' };
+      imageClassificationCache.set(cacheKey, result);
+      return result;
     }
 
     let _mlTimeoutId;
@@ -1451,7 +1478,7 @@ async function _runImageClassify(imageUrl) {
     // Tag the result with the detected style so service.js can apply
     // the right threshold (0.70 photo / 0.75 art+anime).
     ensembleScore = Math.min(ensembleScore, 1.0);
-    debugLog(`[Ensemble] Final: ${Math.round(ensembleScore*100)}% style=${style} — ${imageUrl.slice(0, 60)}`);
+    debugLog(`[Ensemble] Final: ${Math.round(ensembleScore*100)}% style=${style} — ${String(logLabel).slice(0, 60)}`);
 
     const result = { score: ensembleScore, style };
     imageClassificationCache.set(cacheKey, result);
@@ -1469,5 +1496,5 @@ function isImageModelReady() { return _isImageModelReady; }
 function isTextModel2Ready() { return isModel2Ready; }
 
 module.exports = {
-  getSlopScore, getStylometricScore, _parseModelConf, isAiSlop, loadModel, loadImageModel, isAiImage, isImageModelReady, isTextModel2Ready,
+  getSlopScore, getStylometricScore, _parseModelConf, isAiSlop, loadModel, loadImageModel, isAiImage, isAiImageFromBuffer, isImageModelReady, isTextModel2Ready,
 };

@@ -26,6 +26,48 @@
     '[class*="content"]',
   ].join(', ');
 
+  const VIDEO_META_SEL = [
+    'h1.ytd-watch-metadata yt-formatted-string',
+    '#description-inner yt-attributed-string',
+    '#above-the-fold #title',
+    '[data-e2e="browse-video-desc"]',
+    '[class*="DivVideoDesc"]',
+    'h1[data-e2e="video-desc"]',
+    '._a9zs',
+    '[class*="C4VMK"] span',
+    'article div[role="button"] span',
+    '[data-ad-preview="message"]',
+    '[class*="kvgmc6g5"]',
+  ].join(', ');
+
+  const CAPTION_SEL = [
+    '.ytp-caption-segment',
+    '[class*="SubtitleText"]',
+    '[data-e2e="video-subtitle"]',
+    '[class*="captionsText"]',
+    '.story-inline-caption',
+  ].join(', ');
+
+  const AI_DISCLOSURE_TAGS = [
+    '#aigenerated', '#aigeneratedcontent', '#aivideo',
+    '#madewithai', '#generatedbyai', '#synthid',
+    '#aicreated', '#aifilm', '#aianimation', '#soravideo',
+  ];
+
+  const CAPTION_FLUSH_MS   = 8000;
+  const CAPTION_MIN_WORDS  = 40;
+  const CAPTION_MAX_BUFFER = 400;
+  const VIDEO_META_MIN_CONFIDENCE = 90;
+  const CAPTION_MIN_CONFIDENCE = 90;
+  const FRAME_SAMPLE_COUNT = 5;
+  const FRAME_SAMPLE_WINDOW_SEC = 5;
+  const FRAME_MIN_CONFIDENCE = 90;
+  const FRAME_SEEK_TIMEOUT_MS = 1500;
+  const FRAME_WIDTH        = 320;
+  const FRAME_HEIGHT       = 180;
+  const FRAME_QUALITY      = 0.72;
+  const VIDEO_MIN_DURATION = 3;
+
   // These are updated from the server's /status config on every poll cycle.
   let MIN_LEN         = 50;
   let IMG_MIN_PX      = 300;
@@ -228,6 +270,8 @@
         filterEnabled = false;
         observer.disconnect();
         imageObserver.disconnect();
+        videoObserver.disconnect();
+        captionObserver.disconnect();
         clearInterval(statusTimer);
         console.log('[SlopBlock] Skipping filtering on', location.href,
           isBypassed ? '(bypass domain)' : '(trusted source)');
@@ -285,6 +329,8 @@
         });
         observer.disconnect();
         imageObserver.disconnect();
+        videoObserver.disconnect();
+        captionObserver.disconnect();
         clearInterval(statusTimer);
       }
 
@@ -297,6 +343,12 @@
           if (img.dataset.sfImgChecked === 'watching' && !img.dataset.sfImgBlurred) {
             delete img.dataset.sfImgChecked;
             watchImage(img);
+          }
+        });
+        document.querySelectorAll('video').forEach(vid => {
+          if (!vid.dataset.sfVideoSampled) {
+            delete vid.dataset.sfVideoWatching;
+            watchVideo(vid);
           }
         });
       }
@@ -362,7 +414,9 @@
       const rect         = card.getBoundingClientRect();
       const savedDisplay = getComputedStyle(card).display;
 
-      const label = type === 'image' ? 'Suspected AI Image Post' : 'Suspected AI Generated Post';
+      const label = type === 'image' ? 'Suspected AI Image Post'
+        : type === 'video' ? 'Suspected AI Video'
+        : 'Suspected AI Generated Post';
       const revealLabel = btnText || 'Show post';
 
       const placeholder = document.createElement('div');
@@ -521,8 +575,17 @@
   }
 
   // ── Text classification ─────────────────────────────────────────
+  async function classifyRawText(text, onSlop) {
+    const resp = await _batchClassifyText(text);
+    if (!resp?.ok) return false;
+    const { isSlop, confidence, method } = resp.data;
+    if (isSlop) onSlop?.(confidence, method);
+    return true;
+  }
+
   async function classifyText(el) {
     if (!filterEnabled || el.dataset.slopChecked) return;
+    if (el.dataset.sfVideoMetaChecked) return;
     if (document.documentElement.dataset.sfProxy === '1') return;
     // Skip elements already inside a card that was hidden at the card level
     if (el.closest('[data-sf-card-blurred]')) return;
@@ -535,13 +598,12 @@
     el.dataset.slopChecked = 'true';
 
     try {
-      const resp = await _batchClassifyText(getClassifyText(el));
-      if (!resp?.ok) {
+      const classified = await classifyRawText(getClassifyText(el), (confidence, method) => {
+        applyTextSlop(el, confidence, method);
+      });
+      if (!classified) {
         delete el.dataset.slopChecked; // allow retry on next poll cycle
-        return;
       }
-      const { isSlop, confidence, method } = resp.data;
-      if (isSlop) applyTextSlop(el, confidence, method);
     } catch (err) { _SF_DEBUG('classify-text', err); }
   }
 
@@ -1306,6 +1368,225 @@ function getPagePriorAdjustment() {
     }
   }
 
+  // ── Video analysis (signals 1–3) ───────────────────────────────
+
+  function hasAiDisclosureTag(text) {
+    const lower = text.toLowerCase();
+    return AI_DISCLOSURE_TAGS.some(tag => lower.includes(tag));
+  }
+
+  function findVideoCard(videoEl) {
+    if (!videoEl) return null;
+    return findCardBoundary(videoEl) || videoEl.closest('article, [role="article"], [role="listitem"]');
+  }
+
+  function applyVideoSlop(videoEl, confidence, method) {
+    const card = findVideoCard(videoEl);
+    if (card && !card.dataset.sfCardBlurred) {
+      applyCardSlop(card, confidence, 'video', 'Show video', method);
+    }
+  }
+
+  async function classifyVideoMeta(el) {
+    if (!filterEnabled || el.dataset.sfVideoMetaChecked) return;
+    if (el.closest('[data-sf-card-blurred]')) return;
+    el.dataset.sfVideoMetaChecked = 'true';
+
+    const text = (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ');
+    if (!text) return;
+
+    if (hasAiDisclosureTag(text)) {
+      applyVideoSlop(el, 99, 'hashtag');
+      return;
+    }
+
+    if (text.length < MIN_LEN) return;
+    if (el.dataset.slopChecked) return;
+    el.dataset.slopChecked = 'true';
+    try {
+      const classified = await classifyRawText(text, (confidence, method) => {
+        if (confidence >= VIDEO_META_MIN_CONFIDENCE) {
+          applyVideoSlop(el, confidence, (method || 'model') + '+metadata');
+        }
+      });
+      if (!classified) delete el.dataset.slopChecked;
+    } catch (err) {
+      delete el.dataset.slopChecked;
+      _SF_DEBUG('classify-video-meta', err);
+    }
+  }
+
+  const _captionBuffers = new WeakMap();
+
+  async function _flushCaptionBuffer(videoEl, bufferEntry) {
+    const text = bufferEntry.buffer.join(' ').trim();
+    bufferEntry.buffer = [];
+    bufferEntry.timer  = null;
+    if (!text || text.split(/\s+/).filter(Boolean).length < CAPTION_MIN_WORDS) return;
+
+    try {
+      const resp = await chrome.runtime.sendMessage({ type: 'classify', text });
+      if (resp?.ok && resp.data?.isSlop && (resp.data.confidence || 0) >= CAPTION_MIN_CONFIDENCE) {
+        applyVideoSlop(videoEl, resp.data.confidence, (resp.data.method || 'model') + '+caption');
+      }
+    } catch (err) { _SF_DEBUG('caption-flush', err); }
+  }
+
+  function onCaptionSegment(text, videoEl) {
+    if (!filterEnabled || !text || !videoEl) return;
+    const normalized = text.trim().replace(/\s+/g, ' ');
+    if (!normalized) return;
+    let entry = _captionBuffers.get(videoEl);
+    if (!entry) {
+      entry = { buffer: [], timer: null, seen: new Set() };
+      _captionBuffers.set(videoEl, entry);
+    }
+    if (entry.seen.has(normalized)) return;
+    entry.seen.add(normalized);
+    if (entry.seen.size > 100) entry.seen.clear();
+
+    entry.buffer.push(normalized);
+    const wordCount = entry.buffer.join(' ').split(/\s+/).filter(Boolean).length;
+
+    if (entry.timer) clearTimeout(entry.timer);
+
+    if (wordCount >= CAPTION_MAX_BUFFER) {
+      _flushCaptionBuffer(videoEl, entry);
+    } else {
+      entry.timer = setTimeout(() => _flushCaptionBuffer(videoEl, entry), CAPTION_FLUSH_MS);
+    }
+  }
+
+  function findVideoForCaption(seg) {
+    let node = seg.parentElement;
+    while (node && node !== document.body) {
+      if (node.matches?.('video')) return node;
+      const vid = node.querySelector?.('video');
+      if (vid) return vid;
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  const captionObserver = new MutationObserver(muts => {
+    if (!filterEnabled) return;
+    for (const m of muts) {
+      for (const node of m.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        const segs = node.matches?.(CAPTION_SEL)
+          ? [node]
+          : [...(node.querySelectorAll?.(CAPTION_SEL) || [])];
+        for (const seg of segs) {
+          const text = (seg.innerText || seg.textContent || '').trim();
+          if (!text) continue;
+          onCaptionSegment(text, findVideoForCaption(seg));
+        }
+      }
+    }
+  });
+  captionObserver.observe(document.body, { childList: true, subtree: true });
+
+  async function sampleVideoFrames(videoEl) {
+    if (!imageDetectionEnabled || !filterEnabled) return;
+    if (videoEl.dataset.sfVideoSampled) return;
+    if (!videoEl.duration || videoEl.duration < VIDEO_MIN_DURATION) return;
+    videoEl.dataset.sfVideoSampled = 'true';
+
+    const savedTime = videoEl.currentTime;
+    const wasPaused = videoEl.paused;
+    const canvas = document.createElement('canvas');
+    canvas.width  = FRAME_WIDTH;
+    canvas.height = FRAME_HEIGHT;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const sampleWindow = Math.min(FRAME_SAMPLE_WINDOW_SEC, Math.max(0, videoEl.duration - 0.1));
+    const seekTimes = Array.from(
+      { length: FRAME_SAMPLE_COUNT },
+      (_, i) => ((i + 1) / (FRAME_SAMPLE_COUNT + 1)) * sampleWindow
+    );
+    const frames = [];
+
+    try {
+      for (const seekTime of seekTimes) {
+        await new Promise((resolve, reject) => {
+          let timeoutId;
+          const cleanup = () => {
+            clearTimeout(timeoutId);
+            videoEl.removeEventListener('seeked', onSeeked);
+            videoEl.removeEventListener('error', onError);
+          };
+          const onSeeked = () => { cleanup(); resolve(); };
+          const onError = () => { cleanup(); reject(new Error('video seek failed')); };
+          timeoutId = setTimeout(() => { cleanup(); reject(new Error('video seek timeout')); }, FRAME_SEEK_TIMEOUT_MS);
+          videoEl.addEventListener('seeked', onSeeked);
+          videoEl.addEventListener('error', onError, { once: true });
+          videoEl.currentTime = seekTime;
+        });
+        ctx.drawImage(videoEl, 0, 0, FRAME_WIDTH, FRAME_HEIGHT);
+        frames.push(canvas.toDataURL('image/jpeg', FRAME_QUALITY));
+      }
+    } catch (err) {
+      _SF_DEBUG('video-frame-capture', err);
+      delete videoEl.dataset.sfVideoSampled;
+      return;
+    } finally {
+      try { videoEl.currentTime = savedTime; } catch (_) {}
+      if (wasPaused) videoEl.pause();
+    }
+
+    let aiVotes = 0;
+    let totalConfidence = 0;
+    for (const dataUri of frames) {
+      try {
+        const resp = await chrome.runtime.sendMessage({ type: 'classifyFrame', dataUri });
+        if (resp?.ok && resp.data?.isAiImage && (resp.data.confidence || 0) >= FRAME_MIN_CONFIDENCE) {
+          aiVotes++;
+          totalConfidence += resp.data.confidence || 0;
+        }
+      } catch (err) { _SF_DEBUG('video-frame-classify', err); }
+    }
+
+    if (aiVotes >= 2) {
+      const avgConf = Math.round(totalConfidence / aiVotes);
+      applyVideoSlop(videoEl, avgConf, 'frame-model');
+    }
+  }
+
+  const videoObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const vid = entry.target;
+      videoObserver.unobserve(vid);
+      if (vid.readyState >= 1) {
+        sampleVideoFrames(vid);
+      } else {
+        vid.addEventListener('loadedmetadata', () => sampleVideoFrames(vid), { once: true });
+      }
+    }
+  }, { rootMargin: '200px' });
+
+  function watchVideo(vid) {
+    if (!imageDetectionEnabled || !filterEnabled) return;
+    if (vid.dataset.sfVideoWatching) return;
+    vid.dataset.sfVideoWatching = 'true';
+    if (!vid.crossOrigin) vid.crossOrigin = 'anonymous';
+    videoObserver.observe(vid);
+  }
+
+  function scanVideoContent(root) {
+    if (!filterEnabled && !imageDetectionEnabled) return;
+    const scope = root?.querySelectorAll ? root : document;
+    const videos = root?.matches?.('video') ? [root] : [...scope.querySelectorAll('video')];
+    for (const vid of videos) watchVideo(vid);
+
+    if (!filterEnabled) return;
+    const metaEls = root?.matches?.(VIDEO_META_SEL)
+      ? [root]
+      : [...(scope.querySelectorAll?.(VIDEO_META_SEL) || [])];
+    for (const el of metaEls) classifyVideoMeta(el);
+  }
+
   // ── MutationObserver ────────────────────────────────────────────
   let scanQueued = false;
   const pendingNodes = new Set();
@@ -1329,10 +1610,15 @@ function getPagePriorAdjustment() {
         scanQueued = false;
         for (const node of nodes) {
           _scanCardsIn(node);
+          const metaEls = node.matches?.(VIDEO_META_SEL)
+            ? [node]
+            : [...node.querySelectorAll(VIDEO_META_SEL)];
+          for (const el of metaEls) await classifyVideoMeta(el);
           const textEls = node.matches?.(TEXT_SEL) ? [node] : [...node.querySelectorAll(TEXT_SEL)];
           for (const el of textEls) await classifyText(el);
           const imgs = node.matches?.('img[src]') ? [node] : [...node.querySelectorAll('img[src]')];
           for (const img of imgs) watchImage(img);
+          scanVideoContent(node);
         }
       }, 300);
     }
@@ -1346,6 +1632,10 @@ function getPagePriorAdjustment() {
     pageAiCount        = 0;
     pageCompletedCount = 0;
     pageImageCache.clear();
+    document.querySelectorAll('video[data-sf-video-sampled]').forEach(v => {
+      delete v.dataset.sfVideoSampled;
+      delete v.dataset.sfVideoWatching;
+    });
     // Clean up the YouTube block immediately so overlay and interceptor don't
     // linger while the next video loads. The scan runs after a short delay.
     cleanupYtBlock();
@@ -1355,6 +1645,7 @@ function getPagePriorAdjustment() {
       _scanCardsIn(document.body);
       document.querySelectorAll(TEXT_SEL).forEach(classifyText);
       document.querySelectorAll('img[src]').forEach(watchImage);
+      scanVideoContent(document.body);
       runYoutubeCheck();
     }, 400);
   }
@@ -1376,6 +1667,7 @@ function getPagePriorAdjustment() {
     _scanCardsIn(document.body);
     texts.forEach(classifyText);
     imgs.forEach(watchImage);
+    scanVideoContent(document.body);
     runYoutubeCheck();
   }, 300);
 })();

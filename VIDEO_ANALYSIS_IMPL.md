@@ -1,7 +1,7 @@
 # Video / Reel Analysis — Implementation Guide
 
 **Target:** SlopBlock browser extension + Electron service  
-**Status:** Not yet implemented  
+**Status:** Signals 1–3 implemented (metadata/hashtags, captions, frame sampling). Signal 4 (Whisper) not implemented.  
 **Estimated effort by tier:** see each section
 
 ---

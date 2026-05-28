@@ -85,6 +85,9 @@ function start(safeSend) {
         textBlocked: state.filteredCount || 0,
         imagesBlocked: state.imagesBlocked || 0,
         youtubeBlocked: state.youtubeBlocked || 0,
+        textAnalyzed: state.textAnalyzed || 0,
+        imagesAnalyzed: state.imagesAnalyzed || 0,
+        youtubeAnalyzed: state.youtubeAnalyzed || 0,
         trustedPatterns: state.TRUSTED_PATTERNS || [],
         // Extension-relevant config subset — applied by content.js on next poll.
         config: {
@@ -118,7 +121,10 @@ function start(safeSend) {
     // ── POST /youtube-block ────────────────────────────────────────
     if (req.method === 'POST' && req.url === '/youtube-block') {
       state.youtubeBlocked++;
+      state.youtubeAnalyzed++;
       safeSend('youtube-count', state.youtubeBlocked);
+      safeSend('youtube-analyzed', state.youtubeAnalyzed);
+      counts.schedule(state);
       counts.schedule(state);
       safeSend('classification-entry', { ts: Date.now(), type: 'youtube', outcome: 'blocked', target: 'youtube.com', confidence: null });
       debugLog(`YouTube AI-disclosed video blocked (#${state.youtubeBlocked})`);
@@ -145,6 +151,9 @@ function start(safeSend) {
         }
 
         try {
+          state.textAnalyzed++;
+          safeSend('text-analyzed', state.textAnalyzed);
+          counts.schedule(state);
           const { confidence, method } = await isAiSlop(text);
           const isSlop = confidence > config.get('textThreshold');
           debugLog(`Text [${isSlop ? 'SLOP' : 'real'} ${Math.round(confidence * 100)}% ${method}]: "${text.slice(0, 80).replace(/\n/g, ' ')}"`);
@@ -186,6 +195,9 @@ function start(safeSend) {
         }
 
         try {
+          state.imagesAnalyzed++;
+          safeSend('images-analyzed', state.imagesAnalyzed);
+          counts.schedule(state);
           const { score, style } = await isAiImage(imageUrl);
           const threshold = style === 'photo'
             ? config.get('imageThresholdPhoto')

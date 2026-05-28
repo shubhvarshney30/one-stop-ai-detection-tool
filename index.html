@@ -339,6 +339,13 @@
       font-weight: 500;
       line-height: 1;
     }
+    .stat-checked {
+      font-size: 8px;
+      color: var(--text-4);
+      font-weight: 400;
+      letter-spacing: 0;
+      margin-left: 2px;
+    }
     .time-saved-wrap {
       flex-shrink: 0;
       display: flex;
@@ -1365,15 +1372,15 @@
       <div class="stats-strip">
         <div class="stat-item">
           <span class="stat-num" id="slop-counter">0</span>
-          <span class="stat-label">TEXT</span>
+          <span class="stat-label">TEXT <span class="stat-checked" id="text-checked">(0)</span></span>
         </div>
         <div class="stat-item">
           <span class="stat-num" id="images-counter">0</span>
-          <span class="stat-label">IMG</span>
+          <span class="stat-label">IMG <span class="stat-checked" id="images-checked">(0)</span></span>
         </div>
         <div class="stat-item">
           <span class="stat-num" id="youtube-counter">0</span>
-          <span class="stat-label">YT</span>
+          <span class="stat-label">YT <span class="stat-checked" id="youtube-checked">(0)</span></span>
         </div>
         <div class="time-saved-wrap">
           <span class="time-saved-val" id="time-saved-value">—</span>
@@ -2167,6 +2174,10 @@ window.addEventListener('load', () => {
   api.on('filter-count',  v => { animateCounter('slop-counter', v); _savedText = v; updateTimeSaved(); });
   api.on('images-count',  v => { animateCounter('images-counter', v); _savedImages = v; updateTimeSaved(); });
   api.on('youtube-count', v => { animateCounter('youtube-counter', v); _savedVideos = v; updateTimeSaved(); });
+
+  api.on('text-analyzed',   v => { const el = document.getElementById('text-checked');    if (el) el.textContent = '(' + v.toLocaleString() + ')'; });
+  api.on('images-analyzed', v => { const el = document.getElementById('images-checked');  if (el) el.textContent = '(' + v.toLocaleString() + ')'; });
+  api.on('youtube-analyzed',v => { const el = document.getElementById('youtube-checked'); if (el) el.textContent = '(' + v.toLocaleString() + ')'; });
 
   api.on('status-update', msg => {
     document.getElementById('statusText').textContent = msg;

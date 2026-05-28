@@ -17,9 +17,12 @@ function _write(counts) {
 
 function _snapshot(state) {
   return {
-    filteredCount:  state.filteredCount,
-    imagesBlocked:  state.imagesBlocked,
-    youtubeBlocked: state.youtubeBlocked,
+    filteredCount:    state.filteredCount,
+    imagesBlocked:    state.imagesBlocked,
+    youtubeBlocked:   state.youtubeBlocked,
+    textAnalyzed:     state.textAnalyzed,
+    imagesAnalyzed:   state.imagesAnalyzed,
+    youtubeAnalyzed:  state.youtubeAnalyzed,
   };
 }
 

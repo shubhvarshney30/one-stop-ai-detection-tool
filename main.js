@@ -346,6 +346,9 @@ function createWindow() {
     safeSend('filter-count',           state.filteredCount);
     safeSend('images-count',           state.imagesBlocked);
     safeSend('youtube-count',          state.youtubeBlocked);
+    safeSend('text-analyzed',          state.textAnalyzed);
+    safeSend('images-analyzed',        state.imagesAnalyzed);
+    safeSend('youtube-analyzed',       state.youtubeAnalyzed);
     safeSend('extension-installed',    isExtensionInstalled());
     safeSend('settings-loaded',        _getSettings());
     safeSend('bypass-domains',         { list: state.BYPASS_DOMAINS, protected: state.BYPASS_DOMAINS_PROTECTED });
@@ -407,9 +410,12 @@ app.whenReady().then(async () => {
 
   // Seed in-memory counters from persisted all-time totals
   const savedCounts       = counts.load();
-  state.filteredCount     = savedCounts.filteredCount  || 0;
-  state.imagesBlocked     = savedCounts.imagesBlocked  || 0;
-  state.youtubeBlocked    = savedCounts.youtubeBlocked || 0;
+  state.filteredCount     = savedCounts.filteredCount     || 0;
+  state.imagesBlocked     = savedCounts.imagesBlocked     || 0;
+  state.youtubeBlocked    = savedCounts.youtubeBlocked    || 0;
+  state.textAnalyzed      = savedCounts.textAnalyzed      || 0;
+  state.imagesAnalyzed    = savedCounts.imagesAnalyzed    || 0;
+  state.youtubeAnalyzed   = savedCounts.youtubeAnalyzed   || 0;
 
   // Always sync extension source → userData on launch so CSS/JS updates are live
   try {
@@ -507,13 +513,19 @@ ipcMain.on('open-extension-folder', () => {
 });
 
 ipcMain.on('reset-all', () => {
-  state.filteredCount  = 0;
-  state.imagesBlocked  = 0;
-  state.youtubeBlocked = 0;
+  state.filteredCount   = 0;
+  state.imagesBlocked   = 0;
+  state.youtubeBlocked  = 0;
+  state.textAnalyzed    = 0;
+  state.imagesAnalyzed  = 0;
+  state.youtubeAnalyzed = 0;
   counts.flush(state);
-  safeSend('filter-count',  0);
-  safeSend('images-count',  0);
-  safeSend('youtube-count', 0);
+  safeSend('filter-count',    0);
+  safeSend('images-count',    0);
+  safeSend('youtube-count',   0);
+  safeSend('text-analyzed',   0);
+  safeSend('images-analyzed', 0);
+  safeSend('youtube-analyzed',0);
   safeSend('status-update', 'Counters reset');
 });
 

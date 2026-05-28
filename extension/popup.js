@@ -26,9 +26,9 @@
     dot.className   = 'status-dot ' + (anyActive ? 'on' : 'off');
     statusLabel.textContent = anyActive ? 'LIVE' : 'PAUSED';
 
-    if (typeof data.textBlocked    === 'number') textCount.textContent = data.textBlocked.toLocaleString();
-    if (typeof data.imagesBlocked  === 'number') imgCount.textContent  = data.imagesBlocked.toLocaleString();
-    if (typeof data.youtubeBlocked === 'number') ytCount.textContent   = data.youtubeBlocked.toLocaleString();
+    if (typeof data.textAnalyzed    === 'number') textCount.textContent = data.textAnalyzed.toLocaleString();
+    if (typeof data.imagesAnalyzed  === 'number') imgCount.textContent  = data.imagesAnalyzed.toLocaleString();
+    if (typeof data.youtubeAnalyzed === 'number') ytCount.textContent   = data.youtubeAnalyzed.toLocaleString();
 
     if (!data.enabled) {
       footerText.textContent = 'Text filtering paused';

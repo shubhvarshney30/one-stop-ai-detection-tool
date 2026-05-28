@@ -36,4 +36,8 @@ module.exports = {
   filteredCount: 0,
   imagesBlocked: 0,
   youtubeBlocked: 0,
+
+  textAnalyzed: 0,
+  imagesAnalyzed: 0,
+  youtubeAnalyzed: 0,
 };

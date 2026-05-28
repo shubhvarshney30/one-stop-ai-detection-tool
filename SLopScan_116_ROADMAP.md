@@ -206,7 +206,7 @@ Write a short technical deep-dive on the ensemble design, suitable for HN/Reddit
 | 1:30 | Open YouTube, show AI-labeled video badge | "YouTube videos where the creator declared AI content — intercepted before you waste a click." |
 | 1:45 | Show Enhanced Mode toggle + proxy explanation | "Enhanced Mode filters all apps and browsers system-wide." |
 | 2:00 | Show evaluation metrics screen | "On our test set: 92% precision, 75% recall, 8% false positive rate. Here's where it fails." |
-| 2:15 | End card with GitHub link + slopprox.com | "SlopBlock. Reclaim the internet from slop." |
+| 2:15 | End card with GitHub link +  | "SlopBlock. Reclaim the internet from slop." |
 
 #### B. Screenshots Directory
 Add `docs/screenshots/` with:

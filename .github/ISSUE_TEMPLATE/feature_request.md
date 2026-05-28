@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an improvement or new detection signal for SlopProx
+about: Suggest an improvement or new detection signal for 
 title: '[FEATURE] '
 labels: enhancement
 assignees: ''

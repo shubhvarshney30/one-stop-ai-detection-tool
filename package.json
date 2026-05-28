@@ -1,16 +1,16 @@
 {
   "name": "slop-block",
-  "author": "Ross Walpole <ross.walpole@gmail.com>",
+  "author": "",
   "version": "1.0.0",
   "license": "GPL-3.0-only",
   "description": "SlopBlock AI Slop Filter — Reclaim the internet from AI-generated slop.",
-  "homepage": "https://slopprox.com",
+  "homepage": "",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ross-walpole/SlopBlock.git"
+    "url": ""
   },
   "bugs": {
-    "url": "https://github.com/ross-walpole/SlopBlock/issues"
+    "url": ""
   },
   "keywords": [
     "ai-detection",
@@ -45,11 +45,7 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     },
-    "publish": {
-      "provider": "github",
-      "owner": "ross-walpole",
-      "repo": "SlopBlock"
-    },
+    
     "files": [
       "**/*",
       "!models/**"

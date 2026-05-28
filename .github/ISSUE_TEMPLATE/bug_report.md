@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Create a report to help us improve SlopProx
+about: Create a report to help us improve 
 title: '[BUG] '
 labels: bug
 assignees: ''
@@ -25,7 +25,7 @@ If applicable, add screenshots to help explain your problem.
 
 **Environment (please complete the following information):**
  - OS: [e.g. Windows 11 23H2]
- - SlopProx version: [e.g. 1.0.0]
+ -  version: [e.g. 1.0.0]
  - Browser: [e.g. Chrome 126, Firefox 127]
  - Extension installed: [yes/no]
  - Enhanced Mode enabled: [yes/no]

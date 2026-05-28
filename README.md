@@ -1,15 +1,15 @@
 # SlopBlock: AI Slop Filter
 
-![SlopBlock](1280-SP.png)
 
-> **🏆 Built for the [Slop Scan Hackathon](https://raptors.dev) — May 29–Jun 1, 2026**
+
+> **🏆 Built for the [Slop Scan Hackathon](https://) — May 29–Jun 1, 2026**
 >
 > Track coverage: **E (Content & SEO) · H (Social & News) · A (Code Review)**
 > <br>Live demo: **[Open demo.html](demo.html)** · API playground: `npm run demo`
 
 A Windows desktop app that detects and hides AI-generated content — text, images, and YouTube videos — as you browse, in real time, on-device.
 
-**[slopprox.com](https://slopprox.com)** &nbsp;·&nbsp; **[SlopBlock Pro](https://pro.slopprox.com)**
+**** &nbsp;·&nbsp; **SlopBlock Pro**
 
 ---
 
@@ -75,8 +75,8 @@ Required for image detection, social media filtering, and YouTube feed badges.
 2. Choose your browser — Chrome Web Store or Firefox Add-ons — and install in one click
 
 Or install directly:
-- **Chrome / Edge / Brave / Vivaldi:** [Chrome Web Store](https://chromewebstore.google.com/detail/slopprox/nfbpghkbijdkkfbceienbgbjkeobglib)
-- **Firefox:** [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/slopprox/)
+- **Chrome / Edge / Brave / Vivaldi:** [Chrome Web Store](https://)
+- **Firefox:** [Firefox Add-ons](https://)
 
 ---
 
@@ -85,7 +85,7 @@ Or install directly:
 **Requirements:** Node.js 18+, Windows
 
 ```bash
-git clone https://github.com/ross-walpole/SlopBlock.git
+
 cd SlopBlock
 git lfs pull      # downloads the bundled ONNX image model (~84 MB)
 npm install
@@ -128,7 +128,7 @@ docker-compose up   # service available on localhost:8083
 
 ## SlopBlock Pro
 
-[SlopBlock Pro](https://pro.slopprox.com) is a standalone Chrome and Firefox extension for professional use — no desktop app, no proxy, no certificate. Designed for newsrooms, universities, and research teams. Right-click any text or image for a full forensic breakdown.
+SlopBlock Pro is a standalone Chrome and Firefox extension for professional use — no desktop app, no proxy, no certificate. Designed for newsrooms, universities, and research teams. Right-click any text or image for a full forensic breakdown.
 
 ---
 
@@ -204,4 +204,4 @@ See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for setup, testing, and PR guidelines
 
 Free and open source. Forks must remain open source under the same terms.
 
-Copyright (C) 2026 Ross Walpole.
+Copyright (C) 2026.

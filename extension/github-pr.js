@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Ross Walpole <ross.walpole@gmail.com>
+// SPDX-FileCopyrightText: 2026
 // SPDX-License-Identifier: GPL-3.0-only
 
 // github-pr.js — Track A (Code Review) slop detection for GitHub.

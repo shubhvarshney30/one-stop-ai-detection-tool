@@ -109,8 +109,8 @@
 ## Scene 8: Closing (2:10–2:15)
 
 **Visual:**
-- SlopBlock logo + URL: slopprox.com
-- GitHub repo link: github.com/ross-walpole/SlopBlock
+
+
 - Text: "Built for the Slop Scan Hackathon · May 2026"
 
 **Audio:**

@@ -8,7 +8,7 @@ Thank you for your interest in improving SlopBlock! This document will get you u
 
 ```bash
 # 1. Clone the repo
-git clone https://github.com/ross-walpole/SlopBlock.git
+
 cd SlopBlock
 
 # 2. Download the bundled ONNX model (~84 MB)
@@ -132,9 +132,9 @@ Maintainers only:
 
 ## Community
 
-- **Discord:** [Hackathon Raptors](https://raptors.dev)
-- **Issues:** [GitHub Issues](https://github.com/ross-walpole/SlopBlock/issues)
-- **Homepage:** [slopprox.com](https://slopprox.com)
+- **Discord:** [Hackathon Raptors](https://)
+
+- **Homepage:** 
 
 ---
 
@@ -142,4 +142,4 @@ Maintainers only:
 
 By contributing, you agree that your contributions will be licensed under GPL-3.0-only.
 
-Copyright (C) 2026 Ross Walpole and contributors.
+Copyright (C) 2026.

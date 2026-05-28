@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Ross Walpole <ross.walpole@gmail.com>
+// SPDX-FileCopyrightText: 2026
 // SPDX-License-Identifier: GPL-3.0-only
 
 // logger.js — no Electron dependency. Call init(userData) before first use.

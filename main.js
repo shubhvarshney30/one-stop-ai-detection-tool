@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Ross Walpole <ross.walpole@gmail.com>
+// SPDX-FileCopyrightText: 2026
 // SPDX-License-Identifier: GPL-3.0-only
 
 const { app, BrowserWindow, Tray, Menu, ipcMain, shell, Notification } = require('electron');
@@ -153,8 +153,8 @@ function installCert(revertOnFail = false) {
 }
 
 // ── Extension management ──────────────────────────────────────────
-const CHROME_WEB_STORE_URL = 'https://chromewebstore.google.com/detail/slopprox/nfbpghkbijdkkfbceienbgbjkeobglib';
-const FIREFOX_ADDON_URL    = 'https://addons.mozilla.org/en-US/firefox/addon/slopprox/';
+const CHROME_WEB_STORE_URL = 'https://';
+const FIREFOX_ADDON_URL    = 'https://';
 
 // Browsers supported for opening the extensions management page.
 const BROWSER_MAP = [

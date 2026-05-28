@@ -18,7 +18,6 @@ function _write(counts) {
 function _snapshot(state) {
   return {
     filteredCount:  state.filteredCount,
-    adsBlocked:     state.adsBlocked,
     imagesBlocked:  state.imagesBlocked,
     youtubeBlocked: state.youtubeBlocked,
   };

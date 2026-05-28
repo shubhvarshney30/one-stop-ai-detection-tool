@@ -10,11 +10,9 @@
   const offlineEl  = document.getElementById('offline');
   const footerText = document.getElementById('footerText');
   const textCount  = document.getElementById('textCount');
-  const adsCount   = document.getElementById('adsCount');
   const imgCount   = document.getElementById('imgCount');
   const ytCount    = document.getElementById('ytCount');
 
-  adsCount.textContent  = '—';
   textCount.textContent = '—';
   imgCount.textContent  = '—';
   ytCount.textContent   = '—';
@@ -24,11 +22,10 @@
     if (!resp?.ok) throw new Error('no response');
     const data = resp.data;
 
-    const anyActive = data.enabled || data.imageDetectionEnabled || data.youtubeFilterEnabled || data.adBlockEnabled;
+    const anyActive = data.enabled || data.imageDetectionEnabled || data.youtubeFilterEnabled;
     dot.className   = 'status-dot ' + (anyActive ? 'on' : 'off');
     statusLabel.textContent = anyActive ? 'LIVE' : 'PAUSED';
 
-    if (typeof data.adsBlocked     === 'number') adsCount.textContent  = data.adsBlocked.toLocaleString();
     if (typeof data.textBlocked    === 'number') textCount.textContent = data.textBlocked.toLocaleString();
     if (typeof data.imagesBlocked  === 'number') imgCount.textContent  = data.imagesBlocked.toLocaleString();
     if (typeof data.youtubeBlocked === 'number') ytCount.textContent   = data.youtubeBlocked.toLocaleString();

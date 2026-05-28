@@ -489,7 +489,6 @@
     const m = entry.msg;
     if (/\[TLS|tls-client-error|TLS noise|ClientHello|SSLV3|certificate/i.test(m))  return 'tls';
     if (/SLOP|isSlop|\bText \[|filteredCount|filter-count/i.test(m))                return 'slop';
-    if (/Ad blocked|adsBlocked|ads-count/i.test(m))                                 return 'ad';
     if (/YouTube|youtubeBlocked|youtube-count|youtube/i.test(m))                    return 'yt';
     if (/bypass|Bypass|suggest-bypass/i.test(m))                                    return 'bypass';
     if (/Proxy started|proxy|PAC|port 8081/i.test(m))                              return 'proxy';

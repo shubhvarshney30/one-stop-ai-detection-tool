@@ -14,30 +14,11 @@ const pac    = require('./pac');
 
 const PORT = 8081;
 
-const AD_DOMAINS = [
-  'doubleclick.net', 'googlesyndication.com', 'google-analytics.com', 'googletagmanager.com',
-  'adnxs.com', 'advertising.com', 'amazon-adsystem.com', 'taboola.com', 'outbrain.com',
-  'criteo.com', 'pubmatic.com', 'rubiconproject.com', 'openx.net', 'casalemedia.com',
-  'adform.net', 'adsafeprotected.com', 'adsrvr.org', 'bidswitch.net',
-  'smartadserver.com', 'equativ.com', 'mgid.com', 'adtech.com', '2o7.net', 'omtrdc.net',
-  'scorecardresearch.com', 'quantserve.com', 'krxd.net', 'demdex.net', 'dm-dna.com',
-];
-
-const AD_URL_RE = /\/(ad|ads|advert|banner|pixel|beacon|tracking|analytics|imp|click|syndication)\//i;
-
-const AD_WHITELIST = [
-  'youtube.com', 'netflix.com', 'google.com', 'github.com', 'localhost',
-  'wikipedia.org', 'wikimedia.org',
-  'msftconnecttest.com', 'dns.msftncsi.com', 'msftncsi.com',
-  'windows.com', 'microsoft.com', 'akadns.net', 'azureedge.net',
-];
-
 let proxyServer    = null;
 let safeSend       = () => {};
 let showWindow     = () => {};
 let injectedScript = '';
 let injectedStyles = '';
-let _activeAdDomains = AD_DOMAINS;
 
 const recentSuggestions = new Map(); // hostname → timestamp (deduplication)
 
@@ -119,39 +100,11 @@ function isRealBrowserRequest(req) {
   return hasSecFetch && (hasClientHints || hasUpgrade || looksLikeBrowserUA);
 }
 
-// Merges the hardcoded AD_DOMAINS list with an optional user-editable
-// ad-domains.txt in userData (one domain per line, # comments allowed).
-// Lets power users add new ad networks without waiting for a release.
-function _loadAdDomains(userData) {
-  if (!userData) return AD_DOMAINS;
-  const overridePath = path.join(userData, 'ad-domains.txt');
-  if (!fs.existsSync(overridePath)) return AD_DOMAINS;
-  try {
-    const extra = fs.readFileSync(overridePath, 'utf8')
-      .split('\n')
-      .map(l => l.trim().toLowerCase())
-      .filter(l => l && !l.startsWith('#'));
-    const merged = [...new Set([...AD_DOMAINS, ...extra])];
-    debugLog(`Ad domain list: ${AD_DOMAINS.length} built-in + ${extra.length} from ad-domains.txt = ${merged.length} total`);
-    return merged;
-  } catch (err) {
-    logError(err);
-    return AD_DOMAINS;
-  }
-}
-
 function init(sendFn, showWindowFn, userData) {
   safeSend   = sendFn;
   showWindow = showWindowFn || (() => {});
   injectedScript   = fs.readFileSync(path.join(__dirname, 'injected.js'),  'utf8');
   injectedStyles   = fs.readFileSync(path.join(__dirname, 'injected.css'), 'utf8');
-  _activeAdDomains = _loadAdDomains(userData);
-}
-
-function isAdRequest(host, urlStr) {
-  if (!state.AD_BLOCKING_ENABLED) return false;
-  if (AD_WHITELIST.some(w => host.includes(w))) return false;
-  return _activeAdDomains.some(d => host.includes(d)) || AD_URL_RE.test(urlStr);
 }
 
 function extractNonce(cspHeader) {
@@ -278,14 +231,6 @@ async function start(certsDir) {
           return host.includes(d);
         })) return;
         if (!isRealBrowserRequest(req)) return;
-        if (isAdRequest(host, urlStr)) {
-          state.adsBlocked++;
-          safeSend('ads-count', state.adsBlocked);
-          counts.schedule(state);
-          safeSend('classification-entry', { ts: Date.now(), type: 'ad', outcome: 'blocked', target: host, confidence: null });
-          debugLog(`Ad blocked: ${host}`);
-          return { statusCode: 204, headers: {} };
-        }
         const rawCT = response.headers?.['content-type'];
         const contentType = (Array.isArray(rawCT) ? rawCT[0] : rawCT || '').toLowerCase();
         if (!contentType.includes('text/html')) return;

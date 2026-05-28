@@ -1368,10 +1368,6 @@
           <span class="stat-label">TEXT</span>
         </div>
         <div class="stat-item">
-          <span class="stat-num" id="ads-counter">0</span>
-          <span class="stat-label">ADS</span>
-        </div>
-        <div class="stat-item">
           <span class="stat-num" id="images-counter">0</span>
           <span class="stat-label">IMG</span>
         </div>
@@ -1430,18 +1426,6 @@
           </div>
         </div>
         <div id="mainTrack" class="toggle-track on"><div class="toggle-thumb"></div></div>
-      </div>
-
-      <!-- Ad Blocker -->
-      <div id="adCard" class="feature-card fc-on">
-        <div class="fc-left">
-          <span class="fc-badge">ADS</span>
-          <div>
-            <div class="fc-title">Ad Blocker</div>
-            <div class="fc-sub" id="adSubtitle">Block intrusive ads via extension</div>
-          </div>
-        </div>
-        <div id="adTrack" class="toggle-track on"><div class="toggle-thumb"></div></div>
       </div>
 
       <!-- YouTube AI Filter -->
@@ -1828,10 +1812,6 @@
           <div class="settings-row-title">Text filter</div>
           <div id="stgTextTrack" class="toggle-track"><div class="toggle-thumb"></div></div>
         </div>
-        <div class="settings-row">
-          <div class="settings-row-title">Ad blocker</div>
-          <div id="stgAdTrack" class="toggle-track"><div class="toggle-thumb"></div></div>
-        </div>
         <div class="settings-row" style="flex-direction:column; align-items:stretch; gap:8px;">
           <div style="display:flex; align-items:center; justify-content:space-between;">
             <div class="settings-row-title">Image detection</div>
@@ -2173,9 +2153,9 @@ window.addEventListener('load', () => {
   }
 
   // ── Time saved ────────────────────────────────────────────────────
-  let _savedText = 0, _savedAds = 0, _savedImages = 0, _savedVideos = 0;
+  let _savedText = 0, _savedImages = 0, _savedVideos = 0;
   function updateTimeSaved() {
-    const totalSeconds = (_savedText * 5) + (_savedAds * 0.05) + (_savedImages * 1) + (_savedVideos * 30);
+    const totalSeconds = (_savedText * 5) + (_savedImages * 1) + (_savedVideos * 30);
     const el = document.getElementById('time-saved-value');
     if (!el) return;
     if      (totalSeconds < 60)    el.textContent = `${Math.round(totalSeconds)}s`;
@@ -2185,7 +2165,6 @@ window.addEventListener('load', () => {
   }
 
   api.on('filter-count',  v => { animateCounter('slop-counter', v); _savedText = v; updateTimeSaved(); });
-  api.on('ads-count',     v => { animateCounter('ads-counter', v); _savedAds = v; updateTimeSaved(); });
   api.on('images-count',  v => { animateCounter('images-counter', v); _savedImages = v; updateTimeSaved(); });
   api.on('youtube-count', v => { animateCounter('youtube-counter', v); _savedVideos = v; updateTimeSaved(); });
 
@@ -2241,7 +2220,6 @@ window.addEventListener('load', () => {
   }
 
   const mainToggle    = mkToggle('mainTrack',  'toggle-filter',          'toggle-filter');
-  const adToggle      = mkToggle('adTrack',    'toggle-adblock',         'toggle-adblock');
   const imageToggle   = mkToggle('imageTrack', 'toggle-image-detection', 'toggle-image-detection');
   const youtubeToggle = mkToggle('ytTrack',    'toggle-youtube-filter',  'toggle-youtube-filter');
   const proxyToggle   = mkToggle('proxyTrack', 'toggle-proxy',           'toggle-proxy');
@@ -2264,10 +2242,6 @@ window.addEventListener('load', () => {
     return extensionInstalled ? 'Filtering AI text via extension' : 'Install extension to filter AI text';
   }
 
-  function _adSubtitleText() {
-    return proxyEnabled ? 'Block intrusive ads system-wide via proxy' : 'Block intrusive ads via extension';
-  }
-
   api.on('proxy-status', v => {
     proxyEnabled = v;
     proxyToggle.set(v);
@@ -2277,7 +2251,6 @@ window.addEventListener('load', () => {
     const newLink = document.getElementById('goBypassLink');
     if (newLink) newLink.addEventListener('click', e => { e.stopPropagation(); uiSound('tap'); switchTab('bypass'); });
     document.getElementById('mainSubtitle').textContent = _mainSubtitleText(mainToggle.isOn());
-    document.getElementById('adSubtitle').textContent = _adSubtitleText();
 
     const bypassBtn = document.getElementById('bypassTabBtn');
     if (bypassBtn) {
@@ -2297,7 +2270,6 @@ window.addEventListener('load', () => {
     document.getElementById('proxySubtitle').innerHTML =
       `<span style="color:rgba(255,100,100,0.8);">⚠ Failed to start: ${message}</span>`;
     document.getElementById('mainSubtitle').textContent = _mainSubtitleText(mainToggle.isOn());
-    document.getElementById('adSubtitle').textContent = _adSubtitleText();
     uiSound('error');
   });
 
@@ -2438,11 +2410,6 @@ window.addEventListener('load', () => {
     syncCardBorder('mainCard', v);
     document.getElementById('mainSubtitle').textContent = _mainSubtitleText(v);
   });
-  api.on('adblock-status', v => {
-    adToggle.set(v);
-    syncCardBorder('adCard', v);
-    document.getElementById('adSubtitle').textContent = _adSubtitleText();
-  });
   api.on('image-detection-status', v => imageToggle.set(v));
   api.on('youtube-filter-status',  v => youtubeToggle.set(v));
 
@@ -2576,7 +2543,6 @@ window.addEventListener('load', () => {
     { id: 'stgLaunchTrack', key: 'launchAtStartup' },
     { id: 'stgTrayTrack',   key: 'minimizeToTray' },
     { id: 'stgTextTrack',   key: 'defaultTextFilter' },
-    { id: 'stgAdTrack',     key: 'defaultAdBlocker' },
     { id: 'stgImageTrack',  key: 'defaultImageDetection' },
     { id: 'stgYtTrack',     key: 'defaultYoutubeFilter' },
   ];
@@ -2739,10 +2705,6 @@ window.addEventListener('load', () => {
   document.getElementById('mainCard').addEventListener('click', e => {
     if (!e.target.closest('.toggle-track')) api.send('toggle-filter');
   });
-  document.getElementById('adCard').addEventListener('click', e => {
-    if (!e.target.closest('.toggle-track')) api.send('toggle-adblock');
-  });
-
 });
 </script>
 </body>

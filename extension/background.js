@@ -33,67 +33,12 @@ async function _ensureToken() {
   } catch (_) {}
 }
 
-// ── DNR ad-block ruleset management ───────────────────────────────
-// Tracks whether the 'ad-block' static ruleset is currently enabled so we
-// don't call updateEnabledRulesets on every status poll (it's async + has
-// write quota). Initialised to true to match the manifest default.
-let _adBlockEnabled = true;
-
-async function _updateAdBlockRuleset(enabled) {
-  if (enabled === _adBlockEnabled) return;
-  _adBlockEnabled = enabled;
-  try {
-    await chrome.declarativeNetRequest.updateEnabledRulesets(
-      enabled
-        ? { enableRulesetIds: ['ad-block'], disableRulesetIds: [] }
-        : { enableRulesetIds: [], disableRulesetIds: ['ad-block'] }
-    );
-  } catch (_) {}
-}
-
-// ── DNR ad-block counter ───────────────────────────────────────────
-// onRuleMatchedDebug fires once per blocked request (requires declarative-
-// NetRequestFeedback permission + unpacked extension — always true for
-// SlopProx since it is sideloaded). Counts accumulate here and are flushed
-// to the local service on every status poll (every ~2 s).
-let _pendingAdCount = 0;
-let _pendingAdHosts = [];
-
-if (chrome.declarativeNetRequest.onRuleMatchedDebug) {
-  chrome.declarativeNetRequest.onRuleMatchedDebug.addListener(info => {
-    if (info.rule.rulesetId !== 'ad-block') return;
-    _pendingAdCount++;
-    try {
-      _pendingAdHosts.push(new URL(info.request.url).hostname);
-    } catch (_) {}
-  });
-}
-
-async function _reportAdBlockCount() {
-  if (_pendingAdCount === 0) return;
-  const delta = _pendingAdCount;
-  const hosts = _pendingAdHosts;
-  _pendingAdCount = 0;
-  _pendingAdHosts = [];
-  try {
-    await _ensureToken();
-    fetch(BASE + '/ad-count-report', {
-      method: 'POST',
-      body: JSON.stringify({ delta, hosts }),
-      headers: _tokenHeaders({ 'Content-Type': 'application/json' }),
-      signal: AbortSignal.timeout(1000),
-    }).catch(() => {});
-  } catch (_) {}
-}
-
 chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
   if (msg.type === 'status') {
     fetch(BASE + '/status', { signal: AbortSignal.timeout(800) })
       .then(r => r.json())
       .then(data => {
         if (data.token) _serviceToken = data.token;
-        _updateAdBlockRuleset(data.adBlockEnabled ?? true);
-        _reportAdBlockCount();
         respond({ ok: true, data });
       })
       .catch(() => respond({ ok: false }));

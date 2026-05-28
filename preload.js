@@ -5,7 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const SEND_CHANNELS = [
   'window-minimize', 'window-close',
-  'toggle-filter', 'toggle-adblock', 'toggle-image-detection', 'toggle-youtube-filter',
+  'toggle-filter', 'toggle-image-detection', 'toggle-youtube-filter',
   'toggle-proxy',
   'reset-all', 'open-debug-log', 'reinstall-cert',
   'install-extension', 'install-extension-firefox', 'mark-extension-installed', 'open-extension-folder', 'open-external',
@@ -21,9 +21,9 @@ const INVOKE_CHANNELS = [
 ];
 
 const RECEIVE_CHANNELS = [
-  'filter-status', 'adblock-status', 'image-detection-status', 'youtube-filter-status',
+  'filter-status', 'image-detection-status', 'youtube-filter-status',
   'proxy-status',
-  'filter-count', 'ads-count', 'images-count', 'youtube-count',
+  'filter-count', 'images-count', 'youtube-count',
   'status-update',
   'cert-ready',
   'extension-install-ready',

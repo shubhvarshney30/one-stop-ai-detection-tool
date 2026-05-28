@@ -50,7 +50,6 @@ const SETTINGS_DEFAULTS = {
   launchAtStartup:       false,
   minimizeToTray:        true,
   defaultTextFilter:     true,
-  defaultAdBlocker:      true,
   defaultImageDetection: false,
   defaultYoutubeFilter:  true,
   imageModelsReady:      false,
@@ -341,12 +340,10 @@ function createWindow() {
   mainWindow.webContents.once('did-finish-load', () => {
     // Send all initial state to the renderer
     safeSend('filter-status',          state.FILTER_ENABLED);
-    safeSend('adblock-status',         state.AD_BLOCKING_ENABLED);
     safeSend('image-detection-status', state.IMAGE_DETECTION_ENABLED);
     safeSend('youtube-filter-status',  state.YOUTUBE_FILTER_ENABLED);
     safeSend('proxy-status',           state.PROXY_ENABLED);
     safeSend('filter-count',           state.filteredCount);
-    safeSend('ads-count',              state.adsBlocked);
     safeSend('images-count',           state.imagesBlocked);
     safeSend('youtube-count',          state.youtubeBlocked);
     safeSend('extension-installed',    isExtensionInstalled());
@@ -399,7 +396,6 @@ app.whenReady().then(async () => {
   const settings = _getSettings();
   _minimizeToTray                = settings.minimizeToTray;
   state.FILTER_ENABLED           = settings.defaultTextFilter;
-  state.AD_BLOCKING_ENABLED      = settings.defaultAdBlocker;
   state.IMAGE_DETECTION_ENABLED  = settings.defaultImageDetection
     && settings.imageModelsReady
     && isExtensionInstalled();
@@ -412,7 +408,6 @@ app.whenReady().then(async () => {
   // Seed in-memory counters from persisted all-time totals
   const savedCounts       = counts.load();
   state.filteredCount     = savedCounts.filteredCount  || 0;
-  state.adsBlocked        = savedCounts.adsBlocked     || 0;
   state.imagesBlocked     = savedCounts.imagesBlocked  || 0;
   state.youtubeBlocked    = savedCounts.youtubeBlocked || 0;
 
@@ -489,12 +484,6 @@ ipcMain.on('toggle-filter',          () => {
   safeSend('filter-status', state.FILTER_ENABLED);
   logger.debugLog(`Text filter ${state.FILTER_ENABLED ? 'on' : 'off'}`);
 });
-ipcMain.on('toggle-adblock',         () => {
-  state.AD_BLOCKING_ENABLED = !state.AD_BLOCKING_ENABLED;
-  _saveSettings({ defaultAdBlocker: state.AD_BLOCKING_ENABLED });
-  safeSend('adblock-status', state.AD_BLOCKING_ENABLED);
-  logger.debugLog(`Ad blocker ${state.AD_BLOCKING_ENABLED ? 'on' : 'off'}`);
-});
 ipcMain.on('toggle-image-detection', toggleImageDetection);
 ipcMain.on('toggle-youtube-filter',  () => {
   state.YOUTUBE_FILTER_ENABLED = !state.YOUTUBE_FILTER_ENABLED;
@@ -519,12 +508,10 @@ ipcMain.on('open-extension-folder', () => {
 
 ipcMain.on('reset-all', () => {
   state.filteredCount  = 0;
-  state.adsBlocked     = 0;
   state.imagesBlocked  = 0;
   state.youtubeBlocked = 0;
   counts.flush(state);
   safeSend('filter-count',  0);
-  safeSend('ads-count',     0);
   safeSend('images-count',  0);
   safeSend('youtube-count', 0);
   safeSend('status-update', 'Counters reset');

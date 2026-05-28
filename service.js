@@ -80,10 +80,8 @@ function start(safeSend) {
     if (req.method === 'GET' && req.url === '/status') {
       const data = {
         enabled: state.FILTER_ENABLED,
-        adBlockEnabled: state.AD_BLOCKING_ENABLED,
         imageDetectionEnabled: state.IMAGE_DETECTION_ENABLED,
         youtubeFilterEnabled: state.YOUTUBE_FILTER_ENABLED,
-        adsBlocked: state.adsBlocked || 0,
         textBlocked: state.filteredCount || 0,
         imagesBlocked: state.imagesBlocked || 0,
         youtubeBlocked: state.youtubeBlocked || 0,
@@ -111,7 +109,7 @@ function start(safeSend) {
     // ── Token validation ───────────────────────────────────────────
     const incomingToken = req.headers['x-slopfilter-token'] || '';
     const tokenRequired = req.method === 'POST' && (
-      req.url === '/classify' || req.url === '/classify-image' || req.url === '/youtube-block' || req.url === '/ad-count-report'
+      req.url === '/classify' || req.url === '/classify-image' || req.url === '/youtube-block'
     );
     if (tokenRequired && incomingToken !== SERVICE_TOKEN) {
       res.writeHead(401); res.end(); return;
@@ -125,42 +123,6 @@ function start(safeSend) {
       safeSend('classification-entry', { ts: Date.now(), type: 'youtube', outcome: 'blocked', target: 'youtube.com', confidence: null });
       debugLog(`YouTube AI-disclosed video blocked (#${state.youtubeBlocked})`);
       res.writeHead(204); res.end();
-      return;
-    }
-
-    // ── POST /ad-count-report ──────────────────────────────────────
-    // Extension reports the number of ad requests blocked by the DNR ruleset
-    // since the last poll. Body is a plain integer delta (e.g. "3").
-    if (req.method === 'POST' && req.url === '/ad-count-report') {
-      let body = '';
-      req.on('data', chunk => { body += chunk; if (body.length > 65536) { res.writeHead(413); res.end(); req.destroy(); } });
-      req.on('end', () => {
-        if (res.destroyed) return;
-        let delta = 0;
-        let hosts = [];
-        try {
-          const parsed = JSON.parse(body.trim());
-          delta = parsed.delta || 0;
-          hosts = Array.isArray(parsed.hosts) ? parsed.hosts : [];
-        } catch (_) {
-          delta = parseInt(body.trim(), 10);
-        }
-        if (Number.isFinite(delta) && delta > 0) {
-          state.adsBlocked += delta;
-          safeSend('ads-count', state.adsBlocked);
-          counts.schedule(state);
-          debugLog(`Ad block count +${delta} via extension DNR (total: ${state.adsBlocked})`);
-          const ts = Date.now();
-          const seen = new Set();
-          for (const host of hosts) {
-            if (!seen.has(host)) {
-              seen.add(host);
-              safeSend('classification-entry', { ts, type: 'ad', outcome: 'blocked', target: host, confidence: null });
-            }
-          }
-        }
-        res.writeHead(204); res.end();
-      });
       return;
     }
 

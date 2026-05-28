@@ -4,7 +4,6 @@
 // state.js
 module.exports = {
   FILTER_ENABLED: true,
-  AD_BLOCKING_ENABLED: true,
   IMAGE_DETECTION_ENABLED: false,
   YOUTUBE_FILTER_ENABLED: true,
 
@@ -35,7 +34,6 @@ module.exports = {
   TRUSTED_PATTERNS: [],
 
   filteredCount: 0,
-  adsBlocked: 0,
   imagesBlocked: 0,
   youtubeBlocked: 0,
 };

@@ -22,11 +22,11 @@ const DEFAULTS = {
   // ── Text detection ─────────────────────────────────────────────
   // textThreshold: confidence (0–1) required to classify text as AI-generated.
   // Lower = more sensitive (more blocks, more false positives).
-  textThreshold:        0.60,
+  textThreshold:        0.55,
 
   // textMinLength: texts shorter than this are never sent for classification.
   // Raising this skips very short social posts; lowering catches short AI snippets.
-  textMinLength:        100,
+  textMinLength:        30,
 
   // textShortLength: texts below this length trigger the short-text gate.
   // The gate caps model confidence to require heuristic corroboration.
@@ -54,16 +54,16 @@ const DEFAULTS = {
 
   // imageMinNaturalPx: minimum natural (intrinsic) image width or height.
   // Images smaller than this are skipped — they're likely icons or thumbnails.
-  imageMinNaturalPx:    300,
+  imageMinNaturalPx:    150,
 
   // imageMinDisplayPx: minimum rendered display size. An image that renders
   // too small on screen is not worth classifying even if it's large natively.
-  imageMinDisplayPx:    200,
+  imageMinDisplayPx:    100,
 
   // imageForceConfidence: confidence percentage (0–100) at which an image is
   // force-blocked even without page-prior corroboration. Set high to avoid
   // false positives from very confident individual verdicts.
-  imageForceConfidence: 92,
+  imageForceConfidence: 85,
 
   // ML inference timeout (milliseconds) — shared across all image models.
   imageInferenceTimeout: 15000,

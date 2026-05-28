@@ -12,6 +12,7 @@
 
   const TEXT_SEL = [
     'p',
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
     'blockquote',
     'li:not(nav li):not(header li):not(footer li):not(aside li)',
     '[data-testid="tweetText"]',
@@ -19,6 +20,10 @@
     '[data-testid="post-body"]',
     '[data-testid="post-content"]',
     '.article-body p',
+    'span[data-testid]',
+    '[class*="title"]',
+    '[class*="description"]',
+    '[class*="content"]',
   ].join(', ');
 
   // These are updated from the server's /status config on every poll cycle.
@@ -41,7 +46,7 @@
     : () => {};
 
   let filterEnabled         = true;
-  let imageDetectionEnabled = false;
+  let imageDetectionEnabled = true;
   let youtubeFilterEnabled  = true;
   let currentYtInterceptor  = null; // { cleanup(), play() } for active video block
   let ytBlockedHref         = null; // href at the time the block was applied
@@ -177,6 +182,7 @@
     _textBatchTimer = null;
     if (!_textBatchQueue.length) return;
     const batch = _textBatchQueue.splice(0);
+    console.debug('[SlopBlock] flushing text batch, size=', batch.length);
     // Send all texts at once; background.js issues one /classify call per item
     // but they share a single message channel round-trip.
     Promise.allSettled(
@@ -195,6 +201,7 @@
   }
 
   function _batchClassifyText(text) {
+    console.debug('[SlopBlock] batch classify text:', text.slice(0,60));
     return new Promise(resolve => {
       if (_textBatchQueue.length >= _TEXT_BATCH_MAX) {
         const dropped = _textBatchQueue.shift();
@@ -209,6 +216,7 @@
   async function pollStatus() {
     try {
       const resp = await chrome.runtime.sendMessage({ type: 'status' });
+      console.log('[SlopBlock] pollStatus resp:', resp?.ok, 'enabled=', resp?.data?.enabled, 'img=', resp?.data?.imageDetectionEnabled, 'yt=', resp?.data?.youtubeFilterEnabled, 'config=', resp?.data?.config);
       if (!resp?.ok) return;
       const data = resp.data;
       const patterns = data.trustedPatterns || [];
@@ -483,9 +491,9 @@
     // like "Feed post", dialog instructions, etc. These are typically short lines
     // that don't form prose. Lines ≥ 45 chars are almost always actual content.
     const raw = (card.innerText || card.textContent || '');
-    const lines = raw.split('\n').map(l => l.trim()).filter(l => l.length >= 45);
+    const lines = raw.split('\n').map(l => l.trim()).filter(l => l.length >= 20);
     const text = lines.join(' ').replace(/\s+/g, ' ').trim();
-    if (text.length < MIN_LEN) return;
+    if (text.length < MIN_LEN) { console.debug('[SlopBlock] card text too short', text.length, '<', MIN_LEN); return; }
 
     try {
       const resp = await _batchClassifyText(text);
@@ -513,7 +521,7 @@
     // Skip elements already inside a card that was hidden at the card level
     if (el.closest('[data-sf-card-blurred]')) return;
     const content = el.textContent.trim().replace(/\s+/g, ' ');
-    if (content.length < MIN_LEN) return;
+    if (content.length < MIN_LEN) { console.debug('[SlopBlock] skip text, len', content.length, '<', MIN_LEN, content.slice(0,40)); return; }
     // Skip CSS blobs injected as text nodes
     if (/^\s*\.[\w-][\w-]*\s*\{/.test(content)) return;
     // Skip elements inside dialogs, alerts, navigation, or other non-content roles
@@ -627,11 +635,11 @@ function getPagePriorAdjustment() {
     if (w && h) {
       const ratio = w / h;
       // Very extreme ratios → banners, strips, icons
-      if (ratio > 5 || ratio < 0.2) return true;
+      if (ratio > 8 || ratio < 0.12) return true;
       // Wide landscape screenshots (tweet screenshots, UI captures, panoramas) are
       // unlikely to be AI art. AI generators produce mostly square or mild portrait/
-      // landscape (roughly 0.5–2.5). Skip aggressively wide or tall images.
-      if (ratio > 2.5 || ratio < 0.45) return true;
+      // landscape. Allow broader ratios to catch more content.
+      if (ratio > 3.5 || ratio < 0.25) return true;
     }
 
     // Skip images rendered at small display sizes — catches profile pictures and
@@ -730,7 +738,9 @@ function getPagePriorAdjustment() {
     img.classList.add('sf-scanning');
 
     try {
+      console.debug('[SlopBlock] classifyImage', img.src.slice(0,80));
       const resp = await chrome.runtime.sendMessage({ type: 'classifyImage', url: img.src });
+      console.debug('[SlopBlock] classifyImage resp', resp?.ok, resp?.data);
 
       if (!resp?.ok) { _abortShield(img, shield, releaseHoverBlock); return; }
 
@@ -1275,9 +1285,10 @@ function getPagePriorAdjustment() {
     if (img.dataset.sfImgChecked) return;
     img.dataset.sfImgChecked = 'watching';
     const maybeObserve = () => {
-      if (!shouldSkipImage(img) &&
-          img.naturalWidth  >= IMG_MIN_PX &&
-          img.naturalHeight >= IMG_MIN_PX) {
+      const skip = shouldSkipImage(img);
+      const sizeOk = img.naturalWidth >= IMG_MIN_PX && img.naturalHeight >= IMG_MIN_PX;
+      console.debug('[SlopBlock] img check', img.src.slice(0,60), 'skip=', skip, 'size=', img.naturalWidth, 'x', img.naturalHeight, 'need>=', IMG_MIN_PX);
+      if (!skip && sizeOk) {
         imageObserver.observe(img);
       }
     };
@@ -1353,9 +1364,12 @@ function getPagePriorAdjustment() {
   pollStatus();
 
   setTimeout(() => {
+    const texts = document.querySelectorAll(TEXT_SEL);
+    const imgs  = document.querySelectorAll('img[src]');
+    console.log('[SlopBlock] Initial scan:', texts.length, 'text elements,', imgs.length, 'images, filter=', filterEnabled, 'imgFilter=', imageDetectionEnabled, 'ytFilter=', youtubeFilterEnabled, 'MIN_LEN=', MIN_LEN);
     _scanCardsIn(document.body);
-    document.querySelectorAll(TEXT_SEL).forEach(classifyText);
-    document.querySelectorAll('img[src]').forEach(watchImage);
+    texts.forEach(classifyText);
+    imgs.forEach(watchImage);
     runYoutubeCheck();
   }, 300);
 })();

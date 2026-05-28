@@ -33,7 +33,8 @@ async function _ensureToken() {
   } catch (_) {}
 }
 
-chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
+chrome.runtime.onMessage.addListener((msg, sender, respond) => {
+  console.log('[SlopBlock BG]', msg.type, 'from', sender?.tab?.url || 'popup');
   if (msg.type === 'status') {
     fetch(BASE + '/status', { signal: AbortSignal.timeout(800) })
       .then(r => r.json())

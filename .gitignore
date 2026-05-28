@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Electron build artifacts
+out/
+
+# CA certificates generated at runtime
+certs/
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE / editor
+.vscode/
+.idea/
+
+# Claude Code session data
+.claude/
+.agents/
+skills-lock.json
+
+# Downloaded ML models (large binaries — re-downloaded on first use)
+models/
+
+# Chrome-generated when loading unpacked extension locally
+extension/_metadata/
+
+# Packaged extension zip (build artifact)
+*.zip
+
+# User app data written at runtime
+config.json
+counts.json
+settings.json
+
+# Tests and evaluation scripts
+test/
+__mocks__/
+jest.config.js
+eval/
+
+# Landing page lives in its own repo (slopprox-website)
+landing-page/
+
+seo/

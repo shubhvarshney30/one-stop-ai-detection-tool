@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SlopProx — Live Demo</title>
+<title>SlopBlock — Live Demo</title>
 <style>
   :root { --bg:#0d1117; --card:#161b22; --border:#30363d; --text:#c9d1d9; --accent:#58a6ff; --danger:#da3633; --ok:#2ea043; --warn:#d29922; }
   * { box-sizing:border-box; }
@@ -45,7 +45,7 @@
 </head>
 <body>
 <header>
-  <h1>SlopProx Demo</h1>
+  <h1>SlopBlock Demo</h1>
   <p>Real-time AI slop detection — text, images, and code-review artifacts. <span class="status" id="svcStatus"><span class="dot off"></span> Service offline (using client heuristics)</span></p>
 </header>
 
@@ -111,7 +111,7 @@
   <div id="panel-api" class="panel">
     <div class="card">
       <h2>Local API Playground</h2>
-      <p style="color:#8b949e">If the SlopProx service is running on <code>http://localhost:8083</code>, these calls will hit the real ONNX ensemble.</p>
+      <p style="color:#8b949e">If the SlopBlock service is running on <code>http://localhost:8083</code>, these calls will hit the real ONNX ensemble.</p>
       <pre id="apiStatus">Checking service...</pre>
       <div class="row" style="margin-top:12px;">
         <button class="primary" onclick="pingService()">Ping Service</button>
@@ -124,7 +124,7 @@
 </div>
 
 <footer>
-  Built for the <a href="https://raptors.dev" target="_blank">Slop Scan Hackathon</a> · <a href="https://github.com/ross-walpole/SlopProx" target="_blank">GitHub</a> · <a href="https://slopprox.com" target="_blank">slopprox.com</a>
+  Built for the <a href="https://raptors.dev" target="_blank">Slop Scan Hackathon</a> · <a href="https://github.com/ross-walpole/SlopBlock" target="_blank">GitHub</a> · <a href="https://slopprox.com" target="_blank">slopprox.com</a>
 </footer>
 
 <script>

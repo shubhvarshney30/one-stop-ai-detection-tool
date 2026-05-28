@@ -29,7 +29,7 @@
 
     const banner = document.createElement('div')
     banner.className = 'sf-github-warning'
-    banner.innerHTML = `<span class="sf-octicon">⚠️</span> <strong>SlopProx:</strong> AI-generated content detected (${confidence}% confidence${method ? ` · ${method}` : ''}) — <button class="sf-dismiss">Dismiss</button>`
+    banner.innerHTML = `<span class="sf-octicon">⚠️</span> <strong>SlopBlock:</strong> AI-generated content detected (${confidence}% confidence${method ? ` · ${method}` : ''}) — <button class="sf-dismiss">Dismiss</button>`
 
     const btn = banner.querySelector('.sf-dismiss')
     btn.addEventListener('click', () => {

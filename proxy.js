@@ -145,7 +145,7 @@ async function start(certsDir) {
     if (!fs.existsSync(caCertPath) || !fs.existsSync(caKeyPath)) {
       debugLog('Generating CA certificate...');
       const ca = await mockttp.generateCACertificate({
-        subject: { commonName: 'SlopProx', organizationName: 'SlopProx — AI Slop Filter Local CA' }
+        subject: { commonName: 'SlopBlock', organizationName: 'SlopBlock — AI Slop Filter Local CA' }
       });
       fs.writeFileSync(caCertPath, ca.cert);
       fs.writeFileSync(caKeyPath, ca.key);
@@ -158,7 +158,7 @@ async function start(certsDir) {
     // any TLS handshake or cert exchange. For bypassed hosts, mockttp reads
     // the SNI from the ClientHello and creates a raw TCP tunnel instead of
     // doing MITM. The client negotiates TLS directly with the real server —
-    // the SlopProx CA cert is never presented. This is the only correct way
+    // the SlopBlock CA cert is never presented. This is the only correct way
     // to bypass cert rejection in Apps, IDEs, Games etc.
     const tlsPassthrough = (state.BYPASS_DOMAINS || [])
       .filter(d => !d.includes('*') && !/^\d/.test(d))

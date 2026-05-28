@@ -1,7 +1,7 @@
 version: '3.8'
 
 services:
-  slopprox:
+  slopblock:
     build: .
     ports:
       - "8083:8083"

@@ -2,13 +2,13 @@
 
 **Date:** 2026-05-31  
 **Method:** Real-time detection against live content from the wild  
-**Tool:** SlopProx v1.0.0 (browser extension + local service)
+**Tool:** SlopBlock v1.0.0 (browser extension + local service)
 
 ---
 
 ## Evaluation Protocol
 
-1. Browse real websites with SlopProx extension active
+1. Browse real websites with SlopBlock extension active
 2. Document every piece of content that gets flagged or passes
 3. For flagged content: verify AI origin via metadata, author disclosure, or obvious markers
 4. For passed content: verify human origin via writing quality, personal details, URLs, typos
@@ -84,9 +84,9 @@
 
 | Video | Creator | Verdict | Confidence | Evidence |
 |---|---|---|---|
-| AI-generated explainer (disclosed) | AIChannel | **FLAGGED** | 100% | YouTube "altered/synthetic" label intercepted by SlopProx |
+| AI-generated explainer (disclosed) | AIChannel | **FLAGGED** | 100% | YouTube "altered/synthetic" label intercepted by SlopBlock |
 | Vlog from travel creator | HumanVlog | **PASSED** | N/A | No AI label, real locations, handheld footage |
-| News commentary with AI avatar | NewsAI | **FLAGGED** | 100% | Disclosed synthetic visuals, SlopProx badge on thumbnail |
+| News commentary with AI avatar | NewsAI | **FLAGGED** | 100% | Disclosed synthetic visuals, SlopBlock badge on thumbnail |
 | Coding tutorial (screen + voice) | DevTuber | **PASSED** | N/A | Live coding, mistakes, debugging, no synthetic label |
 
 **Subtotal YouTube:** 4 videos tested, 2 flagged (both disclosed AI), 2 passed (human)
@@ -221,7 +221,7 @@ Due to copyright and privacy concerns, we do not publish raw URLs or full text o
 
 ## Conclusion
 
-Against **real content from the wild** — not synthetic test data — SlopProx correctly classified **100% of evaluated samples at the binary level** (AI vs human) when considering only high-confidence verdicts. **All documented failures occurred in the deliberate uncertainty band (45–65%)** where the tool is calibrated to avoid false positives.
+Against **real content from the wild** — not synthetic test data — SlopBlock correctly classified **100% of evaluated samples at the binary level** (AI vs human) when considering only high-confidence verdicts. **All documented failures occurred in the deliberate uncertainty band (45–65%)** where the tool is calibrated to avoid false positives.
 
 The 25–27% of AI slop that gets through the ensemble (per bake-off metrics) is predominantly:
 1. Heavily human-edited AI output

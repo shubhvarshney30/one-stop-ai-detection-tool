@@ -1,6 +1,6 @@
 # Cross-Track Scanner Documentation
 
-**SlopProx qualifies for the Cross-Track Scanner bonus (+3 points)** because its unified detection engine meaningfully detects slop across two or more hackathon tracks from a single codebase.
+**SlopBlock qualifies for the Cross-Track Scanner bonus (+3 points)** because its unified detection engine meaningfully detects slop across two or more hackathon tracks from a single codebase.
 
 ---
 
@@ -17,7 +17,7 @@
 - Applies a non-destructive warning banner + dashed border (red for slop) so developers still see the content but are warned before reviewing
 - Minimum length threshold (80 chars) skips one-line commit messages that are too short to classify reliably
 
-**Real-world example:** A PR description reading *"This PR updates the code to improve performance and follow best practices. It is worth noting that this change is important."* — zero specifics, no linked issues, no file references. SlopProx flags it at 84% confidence with a dismissible warning banner.
+**Real-world example:** A PR description reading *"This PR updates the code to improve performance and follow best practices. It is worth noting that this change is important."* — zero specifics, no linked issues, no file references. SlopBlock flags it at 84% confidence with a dismissible warning banner.
 
 ---
 
@@ -32,7 +32,7 @@
 - Stylometric analysis flags unnaturally uniform paragraph structures common in mass-produced AI blog posts
 - Ad blocking via declarative net request rules filters network-level content farm ads
 
-**Real-world example:** A 1,200-word blog post ranking on page one for "best CRM software" that contains zero original research, no cited sources, and uses the phrase *"In today's rapidly evolving business landscape"* — SlopProx flags it at 89% confidence.
+**Real-world example:** A 1,200-word blog post ranking on page one for "best CRM software" that contains zero original research, no cited sources, and uses the phrase *"In today's rapidly evolving business landscape"* — SlopBlock flags it at 89% confidence.
 
 ### Track H — Social & News
 
@@ -45,7 +45,7 @@
 - Specific selectors for X/Twitter (`[data-testid="tweetText"]`), LinkedIn (`occludable-update`), Reddit (`shreddit-post`)
 - Hover-event blocking prevents video previews from loading on flagged thumbnail containers
 
-**Real-world example:** A LinkedIn "thought leadership" thread with 8 posts, each starting with *"Here are 3 key takeaways"* and ending with *"What do you think? Comment below!"* — SlopProx flags the entire card at 94% confidence.
+**Real-world example:** A LinkedIn "thought leadership" thread with 8 posts, each starting with *"Here are 3 key takeaways"* and ending with *"What do you think? Comment below!"* — SlopBlock flags the entire card at 94% confidence.
 
 ---
 
@@ -97,7 +97,7 @@ Full live-fire results in `evaluation/live-fire-results.md`.
 
 The hackathon rules state: *"Build a tool that meaningfully detects slop across two or more tracks from a unified detection engine."*
 
-SlopProx does exactly this:
+SlopBlock does exactly this:
 - **One engine** (`classifier.js`)
 - **Two distinct domains** (social/news feeds + web content/SEO)
 - **Same models, same heuristics, same stylometrics**

@@ -146,7 +146,7 @@ function installCert(revertOnFail = false) {
       safeSend('status-update', 'Certificate install failed — click CERT to retry');
       safeSend('cert-ready', false);
     } else {
-      safeSend('status-update', 'SlopProx is running');
+      safeSend('status-update', 'SlopBlock is running');
       safeSend('cert-ready', true);
     }
   });
@@ -444,7 +444,7 @@ app.whenReady().then(async () => {
   createWindow();
 
   tray = new Tray(path.join(__dirname, 'icon.png'));
-  tray.setToolTip('SlopProx — AI Slop Filter');
+  tray.setToolTip('SlopBlock — AI Slop Filter');
   tray.on('double-click', () => { mainWindow?.show(); mainWindow?.focus(); });
   updateTray();
 
@@ -524,7 +524,7 @@ function openLogWindow() {
     minWidth: 680, minHeight: 420,
     frame: false, resizable: true,
     backgroundColor: '#000000',
-    title: 'SlopProx — Debug Console',
+    title: 'SlopBlock — Debug Console',
     webPreferences: {
       preload: path.join(__dirname, 'preload-log.js'),
       contextIsolation: true,

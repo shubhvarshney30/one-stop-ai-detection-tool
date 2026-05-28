@@ -1,6 +1,6 @@
 # Slop Scan 116/116 Perfect Score Roadmap
 
-**Project:** SlopProx  
+**Project:** SlopBlock  
 **Current Score:** ~79/116 (3.4/5)  
 **Target Score:** 116/116 (5/5)  
 **Gap:** 37 points across base criteria + 12 unclaimed bonus points
@@ -9,7 +9,7 @@
 
 ## Executive Summary
 
-This document is a complete action plan to transform SlopProx from a strong 3.4/5 project into a perfect 5/5 hackathon winner. It addresses every scoring criterion and bonus challenge with specific, implementable changes.
+This document is a complete action plan to transform SlopBlock from a strong 3.4/5 project into a perfect 5/5 hackathon winner. It addresses every scoring criterion and bonus challenge with specific, implementable changes.
 
 **Key additions needed:**
 1. Empirical evaluation with published metrics (confusion matrix, false-positive rate)
@@ -192,11 +192,11 @@ Write a short technical deep-dive on the ensemble design, suitable for HN/Reddit
 **What to Add:**
 
 #### A. 2–3 Minute Demo Video Script
-**Title:** "SlopProx Catching Real AI Slop in the Wild"
+**Title:** "SlopBlock Catching Real AI Slop in the Wild"
 
 | Timestamp | Scene | Audio |
 |---|---|---|
-| 0:00 | Title card + logo | "This is SlopProx." |
+| 0:00 | Title card + logo | "This is SlopBlock." |
 | 0:05 | Chrome with extension installed, navigating to X/Twitter feed | "We browse X, and immediately AI-generated engagement bait is replaced with placeholders." |
 | 0:20 | Click to reveal one post | "One click to see the original." |
 | 0:30 | Navigate to Reddit, same behavior | "Works on Reddit, LinkedIn, any social feed." |
@@ -206,7 +206,7 @@ Write a short technical deep-dive on the ensemble design, suitable for HN/Reddit
 | 1:30 | Open YouTube, show AI-labeled video badge | "YouTube videos where the creator declared AI content — intercepted before you waste a click." |
 | 1:45 | Show Enhanced Mode toggle + proxy explanation | "Enhanced Mode filters all apps and browsers system-wide." |
 | 2:00 | Show evaluation metrics screen | "On our test set: 92% precision, 75% recall, 8% false positive rate. Here's where it fails." |
-| 2:15 | End card with GitHub link + slopprox.com | "SlopProx. Reclaim the internet from slop." |
+| 2:15 | End card with GitHub link + slopprox.com | "SlopBlock. Reclaim the internet from slop." |
 
 #### B. Screenshots Directory
 Add `docs/screenshots/` with:
@@ -257,7 +257,7 @@ FPR:       8.0%    (8 / 100)
 2. Screenshots/screen recordings of live detection
 
 **Sample Live-Fire Content:**
-| Source | Type | SlopProx Verdict | Confidence | Notes |
+| Source | Type | SlopBlock Verdict | Confidence | Notes |
 |---|---|---|---|---|
 | X.com @threadbooster | Thread | AI | 94% | Classic listicle thread, no URLs, perfect grammar |
 | Reddit r/AskReddit top | Comment | Human | 12% | Typos, URLs, emoji, varied length |
@@ -322,7 +322,7 @@ Insert these sections into `README.md`:
 
 ### Evaluation
 
-We evaluated SlopProx against three labeled datasets:
+We evaluated SlopBlock against three labeled datasets:
 
 **HC3 Sample (n=200)** — Reddit questions, human vs ChatGPT answers
 - Precision: 91%

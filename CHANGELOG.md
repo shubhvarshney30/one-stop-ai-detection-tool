@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [1.0.0] - 2026-05-27
 
 ### Added
-- Initial release of SlopProx
+- Initial release of SlopBlock
 - On-device AI text detection with hybrid heuristic + two-model ML ensemble
 - AI image detection with 3-model ONNX ensemble and metadata forensics (C2PA, PNG chunks, URL patterns)
 - YouTube AI video filter using creator-declared synthetic content labels

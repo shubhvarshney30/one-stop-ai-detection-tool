@@ -1,6 +1,6 @@
 # Detection Signals: Why They Are Hard to Fake
 
-SlopProx uses a multi-layer detection architecture. Each layer catches a different kind of slop, and each layer is hard to bypass in a different way.
+SlopBlock uses a multi-layer detection architecture. Each layer catches a different kind of slop, and each layer is hard to bypass in a different way.
 
 ---
 

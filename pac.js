@@ -23,7 +23,7 @@ module.exports = {
   var lu = url.toLowerCase();
   var path = lu.split('?')[0];
 
-  // ── User bypass list (managed via SlopProx UI) ───────────────────────────
+  // ── User bypass list (managed via SlopBlock UI) ───────────────────────────
 ${bypassLines}
 
   // ── Always-direct hosts ──────────────────────────────────────────────────

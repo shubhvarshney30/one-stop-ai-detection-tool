@@ -1,6 +1,6 @@
-# SlopProx — 2-Minute Demo Video Script
+# SlopBlock — 2-Minute Demo Video Script
 
-**Title:** SlopProx Catching Real AI Slop in the Wild
+**Title:** SlopBlock Catching Real AI Slop in the Wild
 **Target Length:** 2:15
 **Format:** Screen recording + voiceover (no face required)
 **Resolution:** 1920×1080, 60fps
@@ -15,10 +15,10 @@
   - "AI-generated slop is everywhere."
   - "Nobody is asking 'was this made with AI?'"
   - "The question is: did anyone actually check it before publishing?"
-- Cut to the SlopProx logo + tagline: "Reclaim the internet from slop."
+- Cut to the SlopBlock logo + tagline: "Reclaim the internet from slop."
 
 **Audio:**
-> "Every day, millions of AI-generated posts, articles, and images flood the web. The question isn't whether AI was used — it's whether a human ever reviewed the output. This is SlopProx."
+> "Every day, millions of AI-generated posts, articles, and images flood the web. The question isn't whether AI was used — it's whether a human ever reviewed the output. This is SlopBlock."
 
 ---
 
@@ -26,13 +26,13 @@
 
 **Visual:**
 - Chrome window. Navigate to X/Twitter feed (prepared demo account or public feed).
-- Scroll. Watch as SlopProx placeholders replace AI-looking posts in real time.
+- Scroll. Watch as SlopBlock placeholders replace AI-looking posts in real time.
 - Highlight one placeholder: "Suspected AI Generated Post — 94% confidence · heuristic + model2"
 - Click the "Show post" reveal button. The original text appears.
 - Click again to hide.
 
 **Audio:**
-> "On social media, SlopProx intercepts AI-generated engagement bait before you waste a click. It runs entirely on your machine — no text ever leaves your browser. Here, a thread that restates its own heading three different ways is flagged at ninety-four percent confidence. One click to reveal, one click to hide."
+> "On social media, SlopBlock intercepts AI-generated engagement bait before you waste a click. It runs entirely on your machine — no text ever leaves your browser. Here, a thread that restates its own heading three different ways is flagged at ninety-four percent confidence. One click to reveal, one click to hide."
 
 ---
 
@@ -57,7 +57,7 @@
 - Show dashboard: stats climbing.
 
 **Audio:**
-> "For blogs and SEO content farms, SlopProx analyses full-page text density. This article ranks on page one, says absolutely nothing, and is flagged paragraph by paragraph. But when it hits a section with real citations and specific instructions, the warning disappears."
+> "For blogs and SEO content farms, SlopBlock analyses full-page text density. This article ranks on page one, says absolutely nothing, and is flagged paragraph by paragraph. But when it hits a section with real citations and specific instructions, the warning disappears."
 
 ---
 
@@ -66,12 +66,12 @@
 **Visual:**
 - Navigate to a popular open-source repo on GitHub.
 - Open a pull request. The description has a red dashed border and a yellow warning banner:
-  "SlopProx: AI-generated content detected (89% confidence · heuristic) — Dismiss"
+  "SlopBlock: AI-generated content detected (89% confidence · heuristic) — Dismiss"
 - Scroll to comments. One comment is clean (no border). Another has the warning.
 - Click "Dismiss" on the warning; border disappears.
 
 **Audio:**
-> "We built a new GitHub code-review scanner during the hackathon. It flags PR descriptions and comments that summarize the diff you can already read — hollow documentation that wastes reviewer time. Dismiss it if you disagree. SlopProx surfaces the problem; you make the call."
+> "We built a new GitHub code-review scanner during the hackathon. It flags PR descriptions and comments that summarize the diff you can already read — hollow documentation that wastes reviewer time. Dismiss it if you disagree. SlopBlock surfaces the problem; you make the call."
 
 ---
 
@@ -92,7 +92,7 @@
 ## Scene 7: Honest Numbers + Dashboard (1:55–2:10)
 
 **Visual:**
-- Open the SlopProx dashboard window.
+- Open the SlopBlock dashboard window.
 - Show stats: "Text blocked: 47 · Images blocked: 12 · YouTube blocked: 5"
 - Switch to a terminal. Run the bake-off script:
   ```
@@ -109,18 +109,18 @@
 ## Scene 8: Closing (2:10–2:15)
 
 **Visual:**
-- SlopProx logo + URL: slopprox.com
-- GitHub repo link: github.com/ross-walpole/SlopProx
+- SlopBlock logo + URL: slopprox.com
+- GitHub repo link: github.com/ross-walpole/SlopBlock
 - Text: "Built for the Slop Scan Hackathon · May 2026"
 
 **Audio:**
-> "SlopProx. Reclaim the internet from slop."
+> "SlopBlock. Reclaim the internet from slop."
 
 ---
 
 ## Recording Tips
 
-1. **Use a clean Chrome profile** with only SlopProx installed.
+1. **Use a clean Chrome profile** with only SlopBlock installed.
 2. **Prepare feeds in advance** — bookmark 3–5 URLs with known AI and human content so the demo is deterministic.
 3. **Enable Slow Mouse Trails** in OBS or your recording tool so viewers can follow clicks.
 4. **Voiceover can be recorded after** — script the audio, record the screen first, then dub.

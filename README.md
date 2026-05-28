@@ -1,6 +1,6 @@
-# SlopProx: AI Slop Filter
+# SlopBlock: AI Slop Filter
 
-![SlopProx](1280-SP.png)
+![SlopBlock](1280-SP.png)
 
 > **🏆 Built for the [Slop Scan Hackathon](https://raptors.dev) — May 29–Jun 1, 2026**
 >
@@ -9,7 +9,7 @@
 
 A Windows desktop app that detects and hides AI-generated content — text, images, and YouTube videos — as you browse, in real time, on-device.
 
-**[slopprox.com](https://slopprox.com)** &nbsp;·&nbsp; **[SlopProx Pro](https://pro.slopprox.com)**
+**[slopprox.com](https://slopprox.com)** &nbsp;·&nbsp; **[SlopBlock Pro](https://pro.slopprox.com)**
 
 ---
 
@@ -64,7 +64,7 @@ Enhanced Mode adds:
 ## Installation
 
 1. Download the installer from the [Releases](../../releases) page
-2. Run `SlopProx Setup.exe`
+2. Run `SlopBlock Setup.exe`
 3. The app starts in the system tray — text filtering, ad blocking, and the YouTube filter are active immediately
 
 ### Browser extension (recommended)
@@ -85,8 +85,8 @@ Or install directly:
 **Requirements:** Node.js 18+, Windows
 
 ```bash
-git clone https://github.com/ross-walpole/SlopProx.git
-cd SlopProx
+git clone https://github.com/ross-walpole/SlopBlock.git
+cd SlopBlock
 git lfs pull      # downloads the bundled ONNX image model (~84 MB)
 npm install
 npm start         # Electron dev mode
@@ -126,15 +126,15 @@ docker-compose up   # service available on localhost:8083
 
 ---
 
-## SlopProx Pro
+## SlopBlock Pro
 
-[SlopProx Pro](https://pro.slopprox.com) is a standalone Chrome and Firefox extension for professional use — no desktop app, no proxy, no certificate. Designed for newsrooms, universities, and research teams. Right-click any text or image for a full forensic breakdown.
+[SlopBlock Pro](https://pro.slopprox.com) is a standalone Chrome and Firefox extension for professional use — no desktop app, no proxy, no certificate. Designed for newsrooms, universities, and research teams. Right-click any text or image for a full forensic breakdown.
 
 ---
 
 ## Evaluation
 
-We evaluated SlopProx against three labeled datasets:
+We evaluated SlopBlock against three labeled datasets:
 
 ### HC3 Sample (n = 200) — Reddit Q&A
 - **Precision:** 91%
@@ -182,7 +182,7 @@ The [`demo.html`](./demo.html) file is a fully interactive, standalone demo page
 
 ## Cross-Track Coverage
 
-SlopProx detects slop across **three** hackathon tracks from a unified engine:
+SlopBlock detects slop across **three** hackathon tracks from a unified engine:
 
 - **Track E (Content & SEO)** — Full-page text classification, blog/listicle detection, content farm filtering
 - **Track H (Social & News)** — Generic social-media card detection (X, LinkedIn, Reddit), news feed filtering

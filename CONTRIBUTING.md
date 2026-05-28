@@ -1,6 +1,6 @@
-# Contributing to SlopProx
+# Contributing to SlopBlock
 
-Thank you for your interest in improving SlopProx! This document will get you up and running in minutes.
+Thank you for your interest in improving SlopBlock! This document will get you up and running in minutes.
 
 ---
 
@@ -8,8 +8,8 @@ Thank you for your interest in improving SlopProx! This document will get you up
 
 ```bash
 # 1. Clone the repo
-git clone https://github.com/ross-walpole/SlopProx.git
-cd SlopProx
+git clone https://github.com/ross-walpole/SlopBlock.git
+cd SlopBlock
 
 # 2. Download the bundled ONNX model (~84 MB)
 git lfs pull
@@ -86,7 +86,7 @@ npm run test:coverage     # With Istanbul coverage report
 ### Reporting Bugs
 
 Open a GitHub issue with:
-- SlopProx version
+- SlopBlock version
 - Windows version / browser version
 - Steps to reproduce
 - Expected vs actual behavior
@@ -133,7 +133,7 @@ Maintainers only:
 ## Community
 
 - **Discord:** [Hackathon Raptors](https://raptors.dev)
-- **Issues:** [GitHub Issues](https://github.com/ross-walpole/SlopProx/issues)
+- **Issues:** [GitHub Issues](https://github.com/ross-walpole/SlopBlock/issues)
 - **Homepage:** [slopprox.com](https://slopprox.com)
 
 ---

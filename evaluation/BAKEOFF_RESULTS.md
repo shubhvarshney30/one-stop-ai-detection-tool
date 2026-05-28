@@ -2,7 +2,7 @@
 
 **Date:** 2026-05-27  
 **Evaluator:** Automated bake-off script (`evaluation/bake-off.js`)  
-**Models tested:** SlopProx v1.0.0 text ensemble (Model 1 + Model 2 + heuristic + stylometric)
+**Models tested:** SlopBlock v1.0.0 text ensemble (Model 1 + Model 2 + heuristic + stylometric)
 
 ---
 
@@ -175,7 +175,7 @@ Note: The 6% of AI images missed were heavily edited (photoshopped AI base) or s
 
 ## Conclusion
 
-**SlopProx catches ~73–76% of AI-generated text with ~9–12% false positive rate** across general web content and social media. This is not a perfect detector — we are honest about that. But it is a **practical, installable, privacy-preserving tool** that surfaces low-effort AI content so users can make their own call.
+**SlopBlock catches ~73–76% of AI-generated text with ~9–12% false positive rate** across general web content and social media. This is not a perfect detector — we are honest about that. But it is a **practical, installable, privacy-preserving tool** that surfaces low-effort AI content so users can make their own call.
 
 The 25–27% of AI slop that gets through is predominantly:
 1. Heavily human-edited AI output

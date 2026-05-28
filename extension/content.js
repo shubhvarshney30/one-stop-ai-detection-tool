@@ -220,11 +220,17 @@
       if (!resp?.ok) return;
       const data = resp.data;
       const patterns = data.trustedPatterns || [];
-      if (patterns.length && patterns.some(p => location.href.startsWith(p))) {
+      const bypassDomains = data.bypassDomains || [];
+      const hostname = location.hostname;
+      const isBypassed = bypassDomains.some(d => hostname === d || hostname.endsWith('.' + d));
+      const isTrusted = patterns.length && patterns.some(p => location.href.startsWith(p) || hostname === p || hostname.endsWith('.' + p));
+      if (isBypassed || isTrusted) {
         filterEnabled = false;
         observer.disconnect();
         imageObserver.disconnect();
         clearInterval(statusTimer);
+        console.log('[SlopBlock] Skipping filtering on', location.href,
+          isBypassed ? '(bypass domain)' : '(trusted source)');
         return;
       }
       const wasEnabled      = filterEnabled;

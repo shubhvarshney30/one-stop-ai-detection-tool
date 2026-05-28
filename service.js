@@ -89,6 +89,7 @@ function start(safeSend) {
         imagesAnalyzed: state.imagesAnalyzed || 0,
         youtubeAnalyzed: state.youtubeAnalyzed || 0,
         trustedPatterns: state.TRUSTED_PATTERNS || [],
+        bypassDomains: state.BYPASS_DOMAINS || [],
         // Extension-relevant config subset — applied by content.js on next poll.
         config: {
           textThreshold:        config.get('textThreshold'),
@@ -124,7 +125,6 @@ function start(safeSend) {
       state.youtubeAnalyzed++;
       safeSend('youtube-count', state.youtubeBlocked);
       safeSend('youtube-analyzed', state.youtubeAnalyzed);
-      counts.schedule(state);
       counts.schedule(state);
       safeSend('classification-entry', { ts: Date.now(), type: 'youtube', outcome: 'blocked', target: 'youtube.com', confidence: null });
       debugLog(`YouTube AI-disclosed video blocked (#${state.youtubeBlocked})`);

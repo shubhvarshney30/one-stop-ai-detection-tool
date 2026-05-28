@@ -338,6 +338,23 @@
     .ll-cert   .ll-msg { color: var(--blue); }
     .ll-img    .ll-msg { color: var(--violet); }
 
+    /* ── AI vs Real verdict highlights ─────────────────────────────── */
+    .log-line.ll-ai-detected {
+      border-left-color: #ff4444 !important;
+      background: rgba(255,68,68,0.06);
+    }
+    .log-line.ll-ai-detected .ll-msg { color: #ff8a8a; font-weight: 500; }
+    .log-line.ll-ai-detected .ll-ts  { color: #ffaaaa; }
+    .log-line.ll-ai-detected:hover { background: rgba(255,68,68,0.12); border-left-color: #ff4444 !important; }
+
+    .log-line.ll-real-detected {
+      border-left-color: #44ff88 !important;
+      background: rgba(68,255,136,0.04);
+    }
+    .log-line.ll-real-detected .ll-msg { color: #7affb8; font-weight: 500; }
+    .log-line.ll-real-detected .ll-ts  { color: #88ffaa; }
+    .log-line.ll-real-detected:hover { background: rgba(68,255,136,0.08); border-left-color: #44ff88 !important; }
+
     /* ── Empty state ──────────────────────────────────────────────── */
     .empty {
       display: flex;
@@ -509,6 +526,24 @@
     } catch (_) { return '??:??:??.???'; }
   }
 
+  // ── Detect AI vs Real verdict inside a log line ─────────────────
+  function detectVerdict(msg) {
+    if (/Image \[AI/i.test(msg)) return 'ai';
+    if (/Image \[real/i.test(msg)) return 'real';
+    if (/Text \[AI/i.test(msg)) return 'ai';
+    if (/Text \[real/i.test(msg)) return 'real';
+
+    const ensembleMatch = msg.match(/\[Ensemble\] Final: (\d+)%/i);
+    if (ensembleMatch) {
+      return parseInt(ensembleMatch[1]) >= 50 ? 'ai' : 'real';
+    }
+
+    const vetoMatch = msg.match(/Hard veto \(majority real\)/i);
+    if (vetoMatch) return 'real';
+
+    return null;
+  }
+
   // ── Clean message ─────────────────────────────────────────────────
   function cleanMsg(msg) {
     return msg.replace(/^\[DEBUG\]\s*/, '');
@@ -519,6 +554,11 @@
     const cls = classify(entry);
     const row = document.createElement('div');
     row.className   = `log-line ll-${cls}${animate ? ' new-entry' : ''}`;
+
+    const verdict = detectVerdict(entry.msg);
+    if (verdict === 'ai')  row.classList.add('ll-ai-detected');
+    if (verdict === 'real') row.classList.add('ll-real-detected');
+
     row.dataset.cls = cls;
     row.dataset.msg = entry.msg.toLowerCase();
 

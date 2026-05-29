@@ -418,6 +418,11 @@ app.whenReady().then(async () => {
   counts.init(userData);
   config.init(userData);
 
+  const modelDir = app.isPackaged
+    ? path.join(process.resourcesPath, 'models')
+    : path.join(__dirname, 'models');
+  videoClassifier.loadVideoModel(modelDir);
+
   // Load and apply persisted settings
   const settings = _getSettings();
   _minimizeToTray                = settings.minimizeToTray;
@@ -499,13 +504,8 @@ app.whenReady().then(async () => {
     }
   }
 
-  const modelDir = app.isPackaged
-    ? path.join(process.resourcesPath, 'models')
-    : path.join(__dirname, 'models');
-
   service.start(safeSend);
   classifier.loadModel(msg => safeSend('status-update', msg));
-  videoClassifier.loadVideoModel(modelDir);
 });
 
 // ── IPC handlers ──────────────────────────────────────────────────

@@ -12,6 +12,7 @@ const state            = require('./state');
 const counts           = require('./counts');
 const config           = require('./config');
 const classifier       = require('./classifier');
+const videoClassifier  = require('./video_classifier');
 const proxy            = require('./proxy');
 const service          = require('./service');
 
@@ -51,6 +52,7 @@ const SETTINGS_DEFAULTS = {
   minimizeToTray:        true,
   defaultTextFilter:     true,
   defaultImageDetection: false,
+  defaultVideoDetection: true,
   defaultYoutubeFilter:  true,
   imageModelsReady:      false,
   extensionInstalled:    false,
@@ -284,6 +286,20 @@ async function toggleProxy() {
   logger.debugLog(`Proxy ${state.PROXY_ENABLED ? 'enabled' : 'disabled'}`);
 }
 
+function toggleVideoDetection() {
+  state.VIDEO_DETECTION_ENABLED = !state.VIDEO_DETECTION_ENABLED;
+  _saveSettings({ defaultVideoDetection: state.VIDEO_DETECTION_ENABLED });
+  safeSend('video-detection-status', state.VIDEO_DETECTION_ENABLED);
+  logger.debugLog(`Video detection ${state.VIDEO_DETECTION_ENABLED ? 'enabled' : 'disabled'}`);
+  if (state.VIDEO_DETECTION_ENABLED && !videoClassifier.isVideoClassifierReady()) {
+    const modelDir = app.isPackaged
+      ? path.join(process.resourcesPath, 'models')
+      : path.join(__dirname, 'models');
+    videoClassifier.loadVideoModel(modelDir);
+    safeSend('video-probe-ready', videoClassifier.isVideoClassifierReady());
+  }
+}
+
 function toggleImageDetection() {
   state.IMAGE_DETECTION_ENABLED = !state.IMAGE_DETECTION_ENABLED;
   _saveSettings({ defaultImageDetection: state.IMAGE_DETECTION_ENABLED });
@@ -341,6 +357,8 @@ function createWindow() {
     // Send all initial state to the renderer
     safeSend('filter-status',          state.FILTER_ENABLED);
     safeSend('image-detection-status', state.IMAGE_DETECTION_ENABLED);
+    safeSend('video-detection-status', state.VIDEO_DETECTION_ENABLED);
+    safeSend('video-probe-ready',      videoClassifier.isVideoClassifierReady());
     safeSend('youtube-filter-status',  state.YOUTUBE_FILTER_ENABLED);
     safeSend('proxy-status',           state.PROXY_ENABLED);
     safeSend('filter-count',           state.filteredCount);
@@ -354,6 +372,11 @@ function createWindow() {
     safeSend('bypass-domains',         { list: state.BYPASS_DOMAINS, protected: state.BYPASS_DOMAINS_PROTECTED });
     safeSend('trusted-patterns',       state.TRUSTED_PATTERNS);
     safeSend('config-loaded',          { values: config.all(), defaults: config.DEFAULTS });
+    safeSend('model-counts', {
+      text:  classifier.TEXT_MODEL_TOTAL,
+      image: classifier.getImageEnsembleTotal(),
+      video: videoClassifier.VIDEO_MODEL_TOTAL,
+    });
 
     if (state.IMAGE_DETECTION_ENABLED && !classifier.isImageModelReady())
       _startImageModelLoad();
@@ -401,6 +424,9 @@ app.whenReady().then(async () => {
   state.FILTER_ENABLED           = settings.defaultTextFilter;
   state.IMAGE_DETECTION_ENABLED  = settings.defaultImageDetection
     && settings.imageModelsReady
+    && isExtensionInstalled();
+  state.VIDEO_DETECTION_ENABLED  = settings.defaultVideoDetection
+    && videoClassifier.isVideoClassifierReady()
     && isExtensionInstalled();
   state.YOUTUBE_FILTER_ENABLED   = settings.defaultYoutubeFilter;
   state.PROXY_ENABLED            = settings.PROXY_ENABLED;
@@ -473,8 +499,13 @@ app.whenReady().then(async () => {
     }
   }
 
+  const modelDir = app.isPackaged
+    ? path.join(process.resourcesPath, 'models')
+    : path.join(__dirname, 'models');
+
   service.start(safeSend);
   classifier.loadModel(msg => safeSend('status-update', msg));
+  videoClassifier.loadVideoModel(modelDir);
 });
 
 // ── IPC handlers ──────────────────────────────────────────────────
@@ -491,6 +522,7 @@ ipcMain.on('toggle-filter',          () => {
   logger.debugLog(`Text filter ${state.FILTER_ENABLED ? 'on' : 'off'}`);
 });
 ipcMain.on('toggle-image-detection', toggleImageDetection);
+ipcMain.on('toggle-video-detection', toggleVideoDetection);
 ipcMain.on('toggle-youtube-filter',  () => {
   state.YOUTUBE_FILTER_ENABLED = !state.YOUTUBE_FILTER_ENABLED;
   _saveSettings({ defaultYoutubeFilter: state.YOUTUBE_FILTER_ENABLED });

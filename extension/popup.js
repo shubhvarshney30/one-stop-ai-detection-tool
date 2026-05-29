@@ -22,7 +22,7 @@
     if (!resp?.ok) throw new Error('no response');
     const data = resp.data;
 
-    const anyActive = data.enabled || data.imageDetectionEnabled || data.youtubeFilterEnabled;
+    const anyActive = data.enabled || data.imageDetectionEnabled || data.videoDetectionEnabled || data.youtubeFilterEnabled;
     dot.className   = 'status-dot ' + (anyActive ? 'on' : 'off');
     statusLabel.textContent = anyActive ? 'LIVE' : 'PAUSED';
 

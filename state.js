@@ -5,6 +5,7 @@
 module.exports = {
   FILTER_ENABLED: true,
   IMAGE_DETECTION_ENABLED: true,
+  VIDEO_DETECTION_ENABLED: true,
   YOUTUBE_FILTER_ENABLED: true,
 
   PROXY_ENABLED: true,

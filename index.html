@@ -1023,6 +1023,18 @@
     }
     .settings-action-btn:hover { border-color: var(--border-hi); color: var(--text-2); }
     .settings-action-btn:disabled { opacity: 0.4; cursor: default; }
+    .config-slider {
+      width: 100%;
+      margin: 0;
+      accent-color: var(--accent, #7c9cff);
+      cursor: pointer;
+    }
+    .config-slider-val {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-2);
+      font-variant-numeric: tabular-nums;
+    }
     .maintenance-grid {
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
@@ -1429,7 +1441,7 @@
           <span class="fc-badge">TXT</span>
           <div>
             <div class="fc-title">AI Text Filter</div>
-            <div class="fc-sub" id="mainSubtitle">Filters AI-generated text</div>
+            <div class="fc-sub" id="mainSubtitle">2-model text ensemble</div>
           </div>
         </div>
         <div id="mainTrack" class="toggle-track on"><div class="toggle-thumb"></div></div>
@@ -1457,6 +1469,18 @@
           </div>
         </div>
         <div id="imageTrack" class="toggle-track disabled"><div class="toggle-thumb"></div></div>
+      </div>
+
+      <!-- Video Detection -->
+      <div id="videoCard" class="feature-card">
+        <div class="fc-left">
+          <span class="fc-badge">VID</span>
+          <div>
+            <div class="fc-title">AI Video Detection</div>
+            <div class="fc-sub" id="videoSubtitle">CLIP encoder + linear probe</div>
+          </div>
+        </div>
+        <div id="videoTrack" class="toggle-track disabled"><div class="toggle-thumb"></div></div>
       </div>
 
       <!-- Image model progress -->
@@ -1693,8 +1717,9 @@
         </div>
         <div class="modal-divider"></div>
         <h3>What it does</h3>
-        <div class="modal-list-item"><span class="dot">◈</span><span>Detects and hides AI-generated text in articles, feeds, and social media</span></div>
+        <div class="modal-list-item"><span class="dot">◈</span><span>Detects AI-generated text with a 2-model on-device ensemble</span></div>
         <div class="modal-list-item"><span class="dot">◈</span><span>Identifies AI-generated images using a 3-model on-device ensemble</span></div>
+        <div class="modal-list-item"><span class="dot">◈</span><span>Flags AI video via CLIP frame probe, captions, and metadata</span></div>
         <div class="modal-list-item"><span class="dot">◈</span><span>Flags YouTube videos where the creator declared AI-generated content</span></div>
         <div class="modal-list-item"><span class="dot">◈</span><span>Blocks ads and trackers at the network level via a local proxy</span></div>
         <div class="modal-list-item"><span class="dot">◈</span><span>Runs entirely on your device — no cloud, no tracking, no subscriptions</span></div>
@@ -1748,9 +1773,14 @@
         <div class="modal-divider"></div>
         <h3>Open-source models</h3>
         <div class="model-row">
-          <div class="model-row-title">Text detection</div>
-          <div class="model-row-id" id="textModelLink" style="cursor:pointer;">onnx-community/tmr-ai-text-detector</div>
+          <div class="model-row-title">Text detection — Model 1</div>
+          <div class="model-row-id" id="textModelLink" style="cursor:pointer;">onnx-community/tmr-ai-text-detector-ONNX</div>
           <div class="model-row-lic">Apache 2.0</div>
+        </div>
+        <div class="model-row">
+          <div class="model-row-title">Text detection — Model 2</div>
+          <div class="model-row-id" id="textModel2Link" style="cursor:pointer;">onnx-community/e5-small-lora-ai-generated-detector-ONNX</div>
+          <div class="model-row-lic">Apache 2.0 · E5-small LoRA classifier</div>
         </div>
         <div class="model-row">
           <div class="model-row-title">Image detection — Model A</div>
@@ -1766,6 +1796,11 @@
           <div class="model-row-title">Image detection — Model C</div>
           <div class="model-row-id" id="imgModelCLink" style="cursor:pointer;">onnx-community/Deep-Fake-Detector-v2-Model-ONNX</div>
           <div class="model-row-lic">Apache 2.0 · ViT-Base deepfake detector</div>
+        </div>
+        <div class="model-row">
+          <div class="model-row-title">Video detection — CLIP + probe</div>
+          <div class="model-row-id" id="videoModelLink" style="cursor:pointer;">Xenova/clip-vit-base-patch32 + clip_video_probe.json</div>
+          <div class="model-row-lic">MIT · Trained linear probe on browser-aligned frames</div>
         </div>
         <div class="modal-divider"></div>
         <h3>Built with</h3>
@@ -1829,6 +1864,22 @@
         <div class="settings-row">
           <div class="settings-row-title">YouTube filter</div>
           <div id="stgYtTrack" class="toggle-track"><div class="toggle-thumb"></div></div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-row-title">Video detection</div>
+          <div id="stgVideoTrack" class="toggle-track"><div class="toggle-thumb"></div></div>
+        </div>
+      </div>
+
+      <div style="margin-top:16px;">
+        <div class="settings-section-label">Video detection</div>
+        <div class="settings-row" style="flex-direction:column; align-items:stretch; gap:10px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+            <div class="settings-row-title">Minimum AI confidence</div>
+            <span id="stgVideoThresholdVal" class="config-slider-val">55%</span>
+          </div>
+          <input id="stgVideoThreshold" class="config-slider" type="range" min="10" max="95" step="1" value="55" />
+          <div class="settings-row-sub" style="margin-top:0;">Videos scoring above this % are flagged as AI. Lower catches more; higher reduces false positives.</div>
         </div>
       </div>
     </div>
@@ -2232,8 +2283,47 @@ window.addEventListener('load', () => {
 
   const mainToggle    = mkToggle('mainTrack',  'toggle-filter',          'toggle-filter');
   const imageToggle   = mkToggle('imageTrack', 'toggle-image-detection', 'toggle-image-detection');
+  const videoToggle   = mkToggle('videoTrack', 'toggle-video-detection', 'toggle-video-detection');
   const youtubeToggle = mkToggle('ytTrack',    'toggle-youtube-filter',  'toggle-youtube-filter');
   const proxyToggle   = mkToggle('proxyTrack', 'toggle-proxy',           'toggle-proxy');
+
+  let _videoProbeReady = false;
+  let _modelCounts = { text: 2, image: 3, video: 1 };
+
+  function _applyModelCounts(counts) {
+    if (!counts) return;
+    _modelCounts = { ..._modelCounts, ...counts };
+    const imgTotal = _modelCounts.image;
+    if (imgProgressFraction) imgProgressFraction.textContent = `0 / ${imgTotal}`;
+    if (imgReadyLabel && !_imgModelsReady) {
+      imgReadyLabel.textContent = `${imgTotal} / ${imgTotal} models active`;
+    }
+  }
+
+  function _filterSubText(type) {
+    switch (type) {
+      case 'text':
+        return `${_modelCounts.text}-model text ensemble`;
+      case 'image':
+        return `${_modelCounts.image}-model ONNX ensemble · ~223 MB`;
+      case 'video':
+        return `${_modelCounts.video} CLIP model + linear probe`;
+      default:
+        return '';
+    }
+  }
+
+  function _updateVideoLock() {
+    const locked = !extensionInstalled || !_videoProbeReady;
+    videoToggle.setLocked(locked);
+    syncCardBorder('videoCard', videoToggle.isOn() && !locked);
+    const sub = document.getElementById('videoSubtitle');
+    if (!sub) return;
+    if (!extensionInstalled) sub.textContent = 'Install extension to enable';
+    else if (!_videoProbeReady) sub.textContent = 'Video probe model not found';
+    else if (videoToggle.isOn()) sub.textContent = 'Scanning reels with CLIP frame probe';
+    else sub.textContent = _filterSubText('video');
+  }
 
   function syncCardBorder(cardId, isOn) {
     const card = document.getElementById(cardId);
@@ -2249,8 +2339,9 @@ window.addEventListener('load', () => {
 
   function _mainSubtitleText(filterOn) {
     if (!filterOn) return proxyEnabled ? 'AI text filtering paused · proxy still active' : 'AI text filtering paused';
-    if (proxyEnabled) return extensionInstalled ? 'Filtering AI text via proxy + extension' : 'Filtering AI text via proxy · add extension for social media';
-    return extensionInstalled ? 'Filtering AI text via extension' : 'Install extension to filter AI text';
+    const ensemble = _filterSubText('text');
+    if (proxyEnabled) return extensionInstalled ? `${ensemble} via proxy + extension` : `${ensemble} via proxy · add extension for social media`;
+    return extensionInstalled ? `${ensemble} via extension` : 'Install extension to filter AI text';
   }
 
   api.on('proxy-status', v => {
@@ -2415,13 +2506,33 @@ window.addEventListener('load', () => {
     }
   });
 
+  document.getElementById('videoCard').addEventListener('click', e => {
+    if ((!extensionInstalled || !_videoProbeReady) && !e.target.closest('.toggle-track')) {
+      uiSound('warning');
+      const sub = document.getElementById('videoSubtitle');
+      sub.textContent = !extensionInstalled ? 'Install the extension first ↑' : 'Train/export models/clip_video_probe.json';
+      setTimeout(() => _updateVideoLock(), 2500);
+    }
+  });
+
   // ── Status syncs ──────────────────────────────────────────────────
   api.on('filter-status', v => {
     mainToggle.set(v);
     syncCardBorder('mainCard', v);
     document.getElementById('mainSubtitle').textContent = _mainSubtitleText(v);
   });
-  api.on('image-detection-status', v => imageToggle.set(v));
+  api.on('image-detection-status', v => {
+    imageToggle.set(v);
+    syncCardBorder('imageCard', v);
+  });
+  api.on('video-detection-status', v => {
+    videoToggle.set(v);
+    _updateVideoLock();
+  });
+  api.on('video-probe-ready', v => {
+    _videoProbeReady = !!v;
+    _updateVideoLock();
+  });
   api.on('youtube-filter-status',  v => youtubeToggle.set(v));
 
   // ── Extension installed ───────────────────────────────────────────
@@ -2440,13 +2551,17 @@ window.addEventListener('load', () => {
       folderBtn.style.display = 'flex';
       imageToggle.setLocked(false);
       document.getElementById('imageCard').style.cursor = 'pointer';
-      imgSub.textContent = 'Uses ~84 MB local model';
+      imgSub.textContent = _filterSubText('image');
+      videoToggle.setLocked(!_videoProbeReady);
+      _updateVideoLock();
     } else {
       badge.innerHTML = 'NOT INSTALLED';
       badge.className = '';
       badge.style.cssText = 'flex-shrink:0;font-size:9px;font-weight:600;letter-spacing:0.1em;padding:4px 9px;border-radius:8px;border:1px solid var(--border);color:var(--text-3);background:transparent;display:inline-flex;align-items:center;';
       imageToggle.setLocked(true);
+      videoToggle.setLocked(true);
       imgSub.textContent = 'Install extension to enable';
+      _updateVideoLock();
     }
   }
 
@@ -2555,6 +2670,7 @@ window.addEventListener('load', () => {
     { id: 'stgTrayTrack',   key: 'minimizeToTray' },
     { id: 'stgTextTrack',   key: 'defaultTextFilter' },
     { id: 'stgImageTrack',  key: 'defaultImageDetection' },
+    { id: 'stgVideoTrack',  key: 'defaultVideoDetection' },
     { id: 'stgYtTrack',     key: 'defaultYoutubeFilter' },
   ];
 
@@ -2590,6 +2706,46 @@ window.addEventListener('load', () => {
     });
     _imgModelsReady = !!settings.imageModelsReady;
     _updateStgImageLock();
+  });
+
+  // ── Video detection threshold ─────────────────────────────────────
+  const _stgVideoSlider = document.getElementById('stgVideoThreshold');
+  const _stgVideoVal    = document.getElementById('stgVideoThresholdVal');
+  let _videoThresholdTimer = null;
+
+  function _applyVideoThresholdUi(pct) {
+    _stgVideoSlider.value = pct;
+    _stgVideoVal.textContent = `${pct}%`;
+  }
+
+  function _persistVideoThreshold(pct) {
+    const warn = pct / 100;
+    const block = Math.min(0.95, warn + 0.10);
+    api.send('set-config', { key: 'videoWarnThreshold', value: warn });
+    api.send('set-config', { key: 'videoBlockThreshold', value: block });
+  }
+
+  _stgVideoSlider.addEventListener('input', () => {
+    const pct = Number(_stgVideoSlider.value);
+    _applyVideoThresholdUi(pct);
+    clearTimeout(_videoThresholdTimer);
+    _videoThresholdTimer = setTimeout(() => {
+      uiSound('tap');
+      _persistVideoThreshold(pct);
+    }, 120);
+  });
+
+  function _loadVideoThresholdConfig(values) {
+    const warn = values?.videoWarnThreshold;
+    if (typeof warn === 'number') _applyVideoThresholdUi(Math.round(warn * 100));
+  }
+
+  api.invoke('get-config').then(payload => {
+    if (payload?.values) _loadVideoThresholdConfig(payload.values);
+  }).catch(() => {});
+
+  api.on('config-loaded', payload => {
+    if (payload?.values) _loadVideoThresholdConfig(payload.values);
   });
 
   // ── Auto-updater UI ───────────────────────────────────────────────
@@ -2659,6 +2815,8 @@ window.addEventListener('load', () => {
   const imgModelReady       = document.getElementById('imgModelReady');
   const imgReadyLabel       = document.getElementById('imgReadyLabel');
 
+  api.on('model-counts', _applyModelCounts);
+
   api.on('image-model-progress', ({ loaded, total, label, ok, done }) => {
     if (done) {
       uiSound('unlock');
@@ -2685,10 +2843,12 @@ window.addEventListener('load', () => {
 
   // ── External links ────────────────────────────────────────────────
   const extLinks = {
-    textModelLink: 'https://huggingface.co/onnx-community/tmr-ai-text-detector',
+    textModelLink: 'https://huggingface.co/onnx-community/tmr-ai-text-detector-ONNX',
+    textModel2Link: 'https://huggingface.co/onnx-community/e5-small-lora-ai-generated-detector-ONNX',
     imgModelALink: 'https://huggingface.co/yaya36095/ai-source-detector',
     imgModelBLink: 'https://huggingface.co/onnx-community/SMOGY-Ai-images-detector-ONNX',
     imgModelCLink: 'https://huggingface.co/onnx-community/Deep-Fake-Detector-v2-Model-ONNX',
+    videoModelLink: 'https://huggingface.co/Xenova/clip-vit-base-patch32',
   };
   Object.entries(extLinks).forEach(([id, url]) => {
     const el = document.getElementById(id);

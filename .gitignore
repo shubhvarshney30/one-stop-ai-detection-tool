@@ -27,7 +27,19 @@ Thumbs.db
 skills-lock.json
 
 # Downloaded ML models (large binaries — re-downloaded on first use)
-models/
+models/*
+!models/ai-source-detector-onnx/
+!models/clip_video_probe.json
+
+# Training datasets (large — download via scripts/setup_celeb_df_dataset.py)
+data/
+
+# Training cache (embeddings, joblib probes — regenerate via scripts/train_clip_probe/)
+cache/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
 
 # Chrome-generated when loading unpacked extension locally
 extension/_metadata/

@@ -17,6 +17,19 @@ describe('config.js', () => {
     expect(config.get('textModelWeight')).toBe(0.75);
     expect(config.get('imageThresholdPhoto')).toBe(0.70);
     expect(config.get('imageThresholdArt')).toBe(0.75);
+    expect(config.get('videoWarnThreshold')).toBe(0.55);
+    expect(config.get('videoBlockThreshold')).toBe(0.65);
+  });
+
+  test('set clamps video thresholds to 10–95%', () => {
+    const originalWarn = config.get('videoWarnThreshold');
+    const originalBlock = config.get('videoBlockThreshold');
+    expect(config.set('videoWarnThreshold', 0.05)).toBe(true);
+    expect(config.get('videoWarnThreshold')).toBe(0.10);
+    expect(config.set('videoWarnThreshold', 1.5)).toBe(true);
+    expect(config.get('videoWarnThreshold')).toBe(0.95);
+    config.set('videoWarnThreshold', originalWarn);
+    config.set('videoBlockThreshold', originalBlock);
   });
 
   test('set updates a known key', () => {

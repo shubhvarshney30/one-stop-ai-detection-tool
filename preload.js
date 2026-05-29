@@ -5,7 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const SEND_CHANNELS = [
   'window-minimize', 'window-close',
-  'toggle-filter', 'toggle-image-detection', 'toggle-youtube-filter',
+  'toggle-filter', 'toggle-image-detection', 'toggle-video-detection', 'toggle-youtube-filter',
   'toggle-proxy',
   'reset-all', 'open-debug-log', 'reinstall-cert',
   'install-extension', 'install-extension-firefox', 'mark-extension-installed', 'open-extension-folder', 'open-external',
@@ -14,14 +14,16 @@ const SEND_CHANNELS = [
   'check-for-updates',
   'add-bypass', 'remove-bypass',
   'add-trusted-pattern', 'remove-trusted-pattern',
+  'set-config',
 ];
 
 const INVOKE_CHANNELS = [
   'get-version',
+  'get-config',
 ];
 
 const RECEIVE_CHANNELS = [
-  'filter-status', 'image-detection-status', 'youtube-filter-status',
+  'filter-status', 'image-detection-status', 'video-detection-status', 'youtube-filter-status',
   'proxy-status',
   'filter-count', 'images-count', 'youtube-count',
   'status-update',
@@ -38,6 +40,9 @@ const RECEIVE_CHANNELS = [
   'trusted-patterns',
   'classification-entry',
   'proxy-start-failed',
+  'video-probe-ready',
+  'config-loaded',
+  'model-counts',
 ];
 
 contextBridge.exposeInMainWorld('electronAPI', {

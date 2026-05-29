@@ -782,7 +782,7 @@ async function loadImageModel(onStatus, onProgress, _attempt = 1) {
   if (_isImageModelReady) return true;
   if (_imageModelRetryTimer) { clearTimeout(_imageModelRetryTimer); _imageModelRetryTimer = null; }
 
-  const _TOTAL = 2 + (MODEL_D_ID ? 1 : 0) + 1; // A + B + C [+ D]
+  const _TOTAL = getImageEnsembleTotal();
 
   try {
     debugLog(`Loading ${MODEL_A_LABEL} (~84 MB)…`);
@@ -1513,6 +1513,13 @@ function isImageModelReady() { return _isImageModelReady; }
 
 function isTextModel2Ready() { return isModel2Ready; }
 
+const TEXT_MODEL_TOTAL = 2;
+
+function getImageEnsembleTotal() {
+  return 2 + (MODEL_D_ID ? 1 : 0) + 1; // A + B + C [+ D]
+}
+
 module.exports = {
   getSlopScore, getStylometricScore, _parseModelConf, isAiSlop, loadModel, loadImageModel, isAiImage, isAiImageFromBuffer, isImageModelReady, isTextModel2Ready,
+  TEXT_MODEL_TOTAL, getImageEnsembleTotal,
 };

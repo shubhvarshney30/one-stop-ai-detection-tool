@@ -5,7 +5,8 @@
 /* Shared font stack */
 .sf-card-placeholder, .sf-text-placeholder, .sf-img-placeholder,
 .sf-detect-label, .sf-detect-conf, .sf-detect-method, .sf-detect-icon,
-.sf-reveal-btn, .sf-yt-overlay, .sf-yt-feed-badge, .sf-video-warn-badge, .sf-video-reason {
+.sf-reveal-btn, .sf-yt-overlay, .sf-yt-feed-badge, .sf-video-warn-badge, .sf-video-reason,
+.sf-ai-badge, .sf-ai-badge-pct, .sf-ai-badge-label, .sf-ai-badge-method, .sf-ai-badge-dismiss {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
   box-sizing: border-box !important;
   line-height: normal !important;
@@ -299,4 +300,75 @@
   color: #B4B4B4 !important;
   font-size: 10px !important;
   line-height: 1.4 !important;
+}
+
+/* ── Soft AI flag (content stays visible) ──────────────────────── */
+.sf-ai-flagged {
+  background-color: rgba(180, 40, 40, 0.16) !important;
+  box-shadow: inset 0 0 0 1px rgba(210, 60, 60, 0.42) !important;
+}
+
+.sf-ai-badge {
+  position: absolute !important;
+  top: 8px !important;
+  right: 8px !important;
+  z-index: 2147483646 !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  max-width: min(280px, 90%) !important;
+  padding: 5px 8px !important;
+  border-radius: 6px !important;
+  background: rgba(120, 20, 20, 0.94) !important;
+  border: 1px solid rgba(255, 120, 120, 0.35) !important;
+  color: #ffffff !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+  pointer-events: auto !important;
+}
+
+.sf-ai-badge-pct {
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+.sf-ai-badge-label {
+  letter-spacing: 0.04em !important;
+  text-transform: uppercase !important;
+  font-size: 10px !important;
+}
+
+.sf-ai-badge-method {
+  color: rgba(255, 220, 220, 0.85) !important;
+  font-size: 9px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+}
+
+.sf-ai-badge-details {
+  flex: 1 1 100% !important;
+  color: rgba(255, 220, 220, 0.9) !important;
+  font-size: 10px !important;
+  line-height: 1.35 !important;
+  text-align: left !important;
+}
+
+.sf-ai-badge-dismiss {
+  margin-left: auto !important;
+  padding: 0 4px !important;
+  border: none !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.75) !important;
+  font-size: 14px !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+}
+
+.sf-ai-badge-dismiss:hover {
+  color: #ffffff !important;
 }

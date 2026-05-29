@@ -71,6 +71,14 @@ const DEFAULTS = {
   // imageFetchTimeout: HTTP timeout (milliseconds) for fetching image bytes.
   imageFetchTimeout:    12000,
 
+  // ── Video detection ────────────────────────────────────────────
+  // videoWarnThreshold: minimum confidence (0–1) to flag a video as AI-generated.
+  // User-adjustable in Settings. Lower = more sensitive.
+  videoWarnThreshold:   0.55,
+
+  // videoBlockThreshold: confidence (0–1) for strong frame-only block tier.
+  videoBlockThreshold:  0.65,
+
   // ── Performance ────────────────────────────────────────────────
   // Token-bucket rate limits for the local classification API.
   // These protect the model from being flooded; most users won't need to change them.
@@ -116,6 +124,11 @@ module.exports = {
   /** Persist a config override. Returns false if key is not a known config key. */
   set(key, value) {
     if (!(key in DEFAULTS)) return false;
+    if (key === 'videoWarnThreshold' || key === 'videoBlockThreshold') {
+      const num = Number(value);
+      if (Number.isNaN(num)) return false;
+      value = Math.min(0.95, Math.max(0.10, num));
+    }
     _current[key] = value;
     _write();
     return true;

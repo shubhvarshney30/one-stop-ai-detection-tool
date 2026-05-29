@@ -94,4 +94,18 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       .catch(() => respond({ ok: false }));
     return true;
   }
+
+  if (msg.type === 'classifyVideo') {
+    _ensureToken()
+      .then(() => fetch(BASE + '/classify-video', {
+        method: 'POST',
+        body: JSON.stringify({ frames: msg.frames }),
+        headers: { ..._tokenHeaders(), 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(30000),
+      }))
+      .then(r => r.ok ? r.json() : null)
+      .then(data => respond(data ? { ok: true, data } : { ok: false }))
+      .catch(() => respond({ ok: false }));
+    return true;
+  }
 });

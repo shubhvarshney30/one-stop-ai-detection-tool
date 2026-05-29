@@ -9,6 +9,7 @@ const state = {
   FILTER_ENABLED: true,
   AD_BLOCKING_ENABLED: true,
   IMAGE_DETECTION_ENABLED: true,
+  VIDEO_DETECTION_ENABLED: true,
   YOUTUBE_FILTER_ENABLED: true,
   adsBlocked: 0,
   filteredCount: 0,
@@ -49,6 +50,9 @@ describe('service.js', () => {
     expect(data.token).toBeDefined()
     expect(data.token.length).toBe(64)
     expect(data.config.textThreshold).toBe(0.55)
+    expect(data.videoWarnThreshold).toBe(Math.round(config.get('videoWarnThreshold') * 100))
+    expect(data.videoBlockThreshold).toBe(Math.round(config.get('videoBlockThreshold') * 100))
+    expect(data.videoDetectionEnabled).toBe(true)
   })
 
   test('POST /classify without token returns 401', async () => {
@@ -227,6 +231,26 @@ describe('service.js', () => {
       method: 'POST',
       headers: { 'X-SlopFilter-Token': token, 'Content-Type': 'text/plain' }
     }, 'not-a-data-uri')
+    expect(res.status).toBe(400)
+  })
+
+  test('POST /classify-video without token returns 401', async () => {
+    const res = await request({
+      path: '/classify-video',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }, JSON.stringify({ frames: ['data:image/jpeg;base64,/9j/4AAQ'] }))
+    expect(res.status).toBe(401)
+  })
+
+  test('POST /classify-video with invalid body returns 400', async () => {
+    const statusRes = await request({ path: '/status', method: 'GET' })
+    const token = JSON.parse(statusRes.body).token
+    const res = await request({
+      path: '/classify-video',
+      method: 'POST',
+      headers: { 'X-SlopFilter-Token': token, 'Content-Type': 'application/json' }
+    }, JSON.stringify({ notFrames: [] }))
     expect(res.status).toBe(400)
   })
 

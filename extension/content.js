@@ -62,16 +62,14 @@
   const FRAME_SAMPLE_COUNT = 5;
   const FRAME_SAMPLE_WINDOW_SEC = 5;
   const FRAME_SKIP_START_SEC = 1.5;
-  const FRAME_MIN_VOTES = 3;
-  const FRAME_STRONG_ONLY_VOTES = 4;
-  const FRAME_STRONG_ONLY_CONF = 95;
-  const FRAME_MIN_CONFIDENCE = 90;
   const FRAME_SEEK_TIMEOUT_MS = 1500;
   const FRAME_WIDTH        = 320;
   const FRAME_HEIGHT       = 180;
   const FRAME_QUALITY      = 0.72;
   const VIDEO_MIN_DURATION = 3;
   const SESSION_WHITELIST_REVEALS = 2;
+  let videoWarnConf  = 55;
+  let videoBlockConf = 65;
 
   const PLATFORM_AI_LABEL_SEL = [
     '[aria-label*="Altered or synthetic"]',
@@ -113,6 +111,7 @@
 
   let filterEnabled         = true;
   let imageDetectionEnabled = true;
+  let videoDetectionEnabled = true;
   let youtubeFilterEnabled  = true;
   let _trustedPatterns      = [];
   const _videoEvidence      = new WeakMap();
@@ -145,7 +144,7 @@
     while (node && node !== document.body && climbed < 16) {
       climbed++;
 
-      if (node.dataset.sfCardBlurred || node.dataset.sfRevealed) return null;
+      if (node.dataset.sfAiFlagged || node.dataset.sfCardBlurred || node.dataset.sfRevealed) return null;
 
       const tag  = node.tagName;
       const role = (node.getAttribute('role') || '').toLowerCase();
@@ -286,7 +285,7 @@
   async function pollStatus() {
     try {
       const resp = await chrome.runtime.sendMessage({ type: 'status' });
-      console.log('[SlopBlock] pollStatus resp:', resp?.ok, 'enabled=', resp?.data?.enabled, 'img=', resp?.data?.imageDetectionEnabled, 'yt=', resp?.data?.youtubeFilterEnabled, 'config=', resp?.data?.config);
+      console.log('[SlopBlock] pollStatus resp:', resp?.ok, 'enabled=', resp?.data?.enabled, 'img=', resp?.data?.imageDetectionEnabled, 'vid=', resp?.data?.videoDetectionEnabled, 'yt=', resp?.data?.youtubeFilterEnabled, 'config=', resp?.data?.config);
       if (!resp?.ok) return;
       const data = resp.data;
       const patterns = data.trustedPatterns || [];
@@ -308,8 +307,10 @@
       }
       const wasEnabled      = filterEnabled;
       const wasImageEnabled = imageDetectionEnabled;
+      const wasVideoEnabled = videoDetectionEnabled;
       filterEnabled         = data.enabled ?? true;
       imageDetectionEnabled = data.imageDetectionEnabled ?? false;
+      videoDetectionEnabled = data.videoDetectionEnabled ?? false;
       youtubeFilterEnabled  = data.youtubeFilterEnabled ?? true;
 
       if (data.config) {
@@ -318,8 +319,17 @@
         if (data.config.imageMinDisplayPx != null) IMG_DISP_MIN_PX = data.config.imageMinDisplayPx;
         if (data.config.imageForceConfidence != null) IMG_CONF_FORCE = data.config.imageForceConfidence;
       }
+      if (data.videoWarnThreshold != null)  videoWarnConf  = data.videoWarnThreshold;
+      else if (data.config?.videoWarnThreshold != null) {
+        videoWarnConf = Math.round(data.config.videoWarnThreshold * 100);
+      }
+      if (data.videoBlockThreshold != null) videoBlockConf = data.videoBlockThreshold;
+      else if (data.config?.videoBlockThreshold != null) {
+        videoBlockConf = Math.round(data.config.videoBlockThreshold * 100);
+      }
 
       if (wasEnabled && !filterEnabled) {
+        document.querySelectorAll('[data-sf-ai-flagged]').forEach(el => _clearAiFlag(el));
         document.querySelectorAll('.sf-card-placeholder').forEach(p => {
           if (p._sfCard) {
             p._sfCard.style.display = p._sfCardDisplay || '';
@@ -374,12 +384,20 @@
             watchImage(img);
           }
         });
+      }
+
+      if (wasVideoEnabled && !videoDetectionEnabled) {
+        videoObserver.disconnect();
+        captionObserver.disconnect();
+        document.querySelectorAll('[data-sf-ai-flagged]').forEach(el => _clearAiFlag(el));
+      } else if (!wasVideoEnabled && videoDetectionEnabled && filterEnabled) {
         document.querySelectorAll('video').forEach(vid => {
           if (!vid.dataset.sfVideoSampled) {
             delete vid.dataset.sfVideoWatching;
             watchVideo(vid);
           }
         });
+        scanVideoContent(document.body);
       }
 
       // Re-scan text elements whose previous classify call failed (API unavailable /
@@ -393,21 +411,54 @@
     } catch (err) { _SF_DEBUG('poll-status', err); }
   }
 
-  // ── Card slop ───────────────────────────────────────────────────
-  //
-  // Hides the card with display:none and inserts a placeholder sibling
-  // immediately after it. The original element stays in the DOM so
-  // framework-managed components (React, Lit, shreddit-post) don't break.
-  //
-  // Key details:
-  //   - Saves computed display before hiding so we restore to exactly
-  //     the same value (important for custom elements / flex containers).
-  //   - Reveal button listens on both pointerup AND click to ensure it
-  //     fires even when surrounding JS intercepts click events.
-  //   - `revealed` guard prevents double-fire if both events fire.
-  //   - e.preventDefault() stops any default action on the propagation
-  //     path (link navigation, form submit, etc.).
-  //
+  // ── Soft AI flag (content stays visible) ─────────────────────────
+  function _ensureFlagHost(el) {
+    if (el && getComputedStyle(el).position === 'static') el.style.position = 'relative';
+  }
+
+  function _clearAiFlag(el) {
+    if (!el) return;
+    delete el.dataset.sfAiFlagged;
+    delete el.dataset.sfCardBlurred;
+    delete el.dataset.slopBlurred;
+    delete el.dataset.sfImgBlurred;
+    delete el.dataset.sfVideoWarned;
+    el.classList.remove('sf-ai-flagged', 'sf-content');
+    el.querySelector('.sf-ai-badge')?.remove();
+  }
+
+  function _applyAiFlag(el, { confidence, method, label, detailHtml, countKey, onDismiss }) {
+    if (!el || el.dataset.sfAiFlagged) return;
+    el.dataset.sfAiFlagged = 'true';
+    _ensureFlagHost(el);
+    el.classList.add('sf-ai-flagged');
+
+    const badge = document.createElement('div');
+    badge.className = 'sf-ai-badge';
+    badge.innerHTML = `
+      <span class="sf-ai-badge-pct">${confidence}%</span>
+      <span class="sf-ai-badge-label">${label || 'AI'}</span>
+      ${method ? `<span class="sf-ai-badge-method">${method}</span>` : ''}
+      ${detailHtml ? `<div class="sf-ai-badge-details">${detailHtml}</div>` : ''}
+      <button type="button" class="sf-ai-badge-dismiss" aria-label="Dismiss">×</button>`;
+
+    badge.querySelector('.sf-ai-badge-dismiss')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      _clearAiFlag(el);
+      onDismiss?.(el);
+    });
+
+    badge.addEventListener('click', e => e.stopPropagation());
+    el.appendChild(badge);
+
+    if (countKey) {
+      chrome.storage.session.get(countKey).then(s => {
+        chrome.storage.session.set({ [countKey]: (s[countKey] || 0) + 1 });
+      }).catch(() => {});
+    }
+  }
+
+  // ── Card / text / image slop (soft flag) ────────────────────────
   function _detectRowHtml(label, confidence, method) {
     const svg = `<svg viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:14px;height:14px;"><rect x="1" y="1" width="20" height="20" rx="5" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/><path d="M6 8 L11 5 L16 8 L16 14 L11 17 L6 14 Z" stroke="rgba(255,255,255,0.9)" stroke-width="1.5" fill="none" stroke-linejoin="round"/><circle cx="11" cy="11" r="2" fill="rgba(255,255,255,0.9)"/></svg>`;
     return `<div class="sf-detect-row">
@@ -435,76 +486,23 @@
   }
 
   function applyCardSlop(card, confidence, type, btnText, method, detailHtml) {
-    if (card.dataset.sfCardBlurred || card.dataset.sfRevealed) return;
-    if (!card.parentElement) return; // detached from DOM while awaiting API
-    card.dataset.sfCardBlurred = 'true';
-
-    try {
-      const rect         = card.getBoundingClientRect();
-      const savedDisplay = getComputedStyle(card).display;
-
-      const label = type === 'image' ? 'Suspected AI Image Post'
-        : type === 'video' ? 'Suspected AI Video'
-        : 'Suspected AI Generated Post';
-      const revealLabel = btnText || 'Show post';
-
-      const placeholder = document.createElement('div');
-      placeholder.className      = 'sf-card-placeholder';
-      placeholder._sfCard        = card;
-      placeholder._sfCardDisplay = savedDisplay === 'none' ? 'block' : savedDisplay;
-      placeholder._sfVideoCard  = type === 'video';
-      // Width is handled by CSS (width:100%). Height is locked so the page
-      // doesn't jump when the card is hidden.
-      placeholder.style.height = Math.max(rect.height, 80) + 'px';
-
-      installGuards(placeholder);
-
-      placeholder.innerHTML = `
-        <div class="sf-card-inner">
-          ${_detectRowHtml(label, confidence, method)}
-          ${detailHtml ? `<div class="sf-video-reasons">${detailHtml}</div>` : ''}
-          <button class="sf-reveal-btn" type="button">${revealLabel}</button>
-        </div>`;
-
-      // Wrap in a context-appropriate element to produce valid HTML.
-      // Inserting a bare <div> inside <ul>/<ol> or <table> causes browsers
-      // to hoist it out, placing the placeholder in the wrong position.
-      const parentTag = card.parentElement.tagName;
-      const cardTag   = card.tagName;
-      let toInsert = placeholder;
-      if (cardTag === 'LI' || parentTag === 'UL' || parentTag === 'OL') {
-        const li = document.createElement('li');
-        li.dataset.sfWrapper = 'true';
-        li.style.cssText = 'list-style:none;padding:0;margin:0';
-        li.appendChild(placeholder);
-        toInsert = li;
-      } else if (cardTag === 'TR' || parentTag === 'TBODY' || parentTag === 'THEAD' || parentTag === 'TFOOT' || parentTag === 'TABLE') {
-        const tr = document.createElement('tr');
-        tr.dataset.sfWrapper = 'true';
-        const td = document.createElement('td');
-        td.setAttribute('colspan', '999');
-        td.style.cssText = 'padding:0;border:none';
-        td.appendChild(placeholder);
-        tr.appendChild(td);
-        toInsert = tr;
-      }
-
-      _wireRevealBtn(placeholder, () => {
-        card.style.display = placeholder._sfCardDisplay;
-        delete card.dataset.sfCardBlurred;
+    if (card.dataset.sfAiFlagged || card.dataset.sfRevealed) return;
+    if (!card.parentElement) return;
+    const label = type === 'image' ? 'AI Image'
+      : type === 'video' ? 'AI Video'
+      : 'AI Text';
+    const countKey = type === 'image' ? 'imagesBlocked' : 'textBlocked';
+    _applyAiFlag(card, {
+      confidence,
+      method,
+      label,
+      detailHtml,
+      countKey,
+      onDismiss: () => {
         card.dataset.sfRevealed = 'true';
-        if (placeholder._sfVideoCard) _trackVideoReveal(card);
-        toInsert.remove();
-      });
-
-      card.style.display = 'none';
-      card.insertAdjacentElement('afterend', toInsert);
-
-      const countKey = type === 'image' ? 'imagesBlocked' : 'textBlocked';
-      chrome.storage.session.get(countKey).then(s => {
-        chrome.storage.session.set({ [countKey]: (s[countKey] || 0) + 1 });
-      }).catch(() => {});
-    } catch (err) { _SF_DEBUG('apply-card-slop', err); }
+        if (type === 'video') _trackVideoReveal(card);
+      },
+    });
   }
 
   // ── Section-context injection ───────────────────────────────────
@@ -575,7 +573,7 @@
   async function classifyCardText(card) {
     if (!filterEnabled) return;
     if (document.documentElement.dataset.sfProxy === '1') return;
-    if (card.dataset.sfCardBlurred || card.dataset.sfRevealed || card.dataset.sfCardTextChecked) return;
+    if (card.dataset.sfAiFlagged || card.dataset.sfRevealed || card.dataset.sfCardTextChecked) return;
     card.dataset.sfCardTextChecked = 'true';
 
     // Extract only content lines from the card — filter out UI chrome:
@@ -619,8 +617,8 @@
     if (!filterEnabled || el.dataset.slopChecked) return;
     if (el.dataset.sfVideoMetaChecked) return;
     if (document.documentElement.dataset.sfProxy === '1') return;
-    // Skip elements already inside a card that was hidden at the card level
-    if (el.closest('[data-sf-card-blurred]')) return;
+    // Skip elements already inside a card that was flagged at the card level
+    if (el.closest('[data-sf-ai-flagged], [data-sf-card-blurred]')) return;
     const content = el.textContent.trim().replace(/\s+/g, ' ');
     if (content.length < MIN_LEN) { console.debug('[SlopBlock] skip text, len', content.length, '<', MIN_LEN, content.slice(0,40)); return; }
     // Skip CSS blobs injected as text nodes
@@ -640,54 +638,17 @@
   }
 
   function applyTextSlop(el, confidence, method) {
-    // Guard: a concurrent classifyCardText may have hidden the card while we were awaiting
-    // the batch API. findCardBoundary returns null when it sees data-sf-card-blurred, which
-    // would incorrectly trigger inline mode inside a hidden card.
-    if (el.closest('[data-sf-card-blurred]')) return;
+    if (el.closest('[data-sf-ai-flagged], [data-sf-card-blurred]')) return;
     const card = findCardBoundary(el);
     if (card) { applyCardSlop(card, confidence, 'text', undefined, method); return; }
-
-    // ── Article / no-card context: inline paragraph placeholder ────
-    if (el.dataset.slopBlurred) return;
-    if (!el.parentNode) return; // detached from DOM while awaiting API
-    try {
-      el.dataset.slopBlurred = 'true';
-      el.classList.add('sf-content');
-
-      const placeholder = document.createElement('div');
-      placeholder.className = 'sf-text-placeholder';
-      placeholder._sfEl = el;
-      installGuards(placeholder);
-
-      placeholder.innerHTML = `
-        <div class="sf-text-inner">
-          ${_detectRowHtml('Suspected AI Text', confidence, method)}
-          <button class="sf-reveal-btn" type="button">Show text</button>
-        </div>`;
-
-      // When el is a <li>, a bare <div> sibling is invalid HTML and browsers
-      // may hoist it out of the list. Wrap the placeholder in a <li> instead.
-      let toInsert = placeholder;
-      if (el.tagName === 'LI') {
-        const li = document.createElement('li');
-        li.dataset.sfWrapper = 'true';
-        li.style.cssText = 'list-style:none;padding:0;margin:0';
-        li.appendChild(placeholder);
-        toInsert = li;
-      }
-
-      _wireRevealBtn(placeholder, () => {
-        el.classList.remove('sf-content');
-        delete el.dataset.slopBlurred;
-        toInsert.replaceWith(el);
-      });
-
-      el.parentNode.insertBefore(toInsert, el);
-
-      chrome.storage.session.get('textBlocked').then(s => {
-        chrome.storage.session.set({ textBlocked: (s.textBlocked || 0) + 1 });
-      }).catch(() => {});
-    } catch (err) { _SF_DEBUG('apply-text-slop', err); }
+    if (el.dataset.sfAiFlagged || !el.parentNode) return;
+    _applyAiFlag(el, {
+      confidence,
+      method,
+      label: 'AI Text',
+      countKey: 'textBlocked',
+      onDismiss: () => { el.dataset.sfRevealed = 'true'; },
+    });
   }
 
   // ── Page-level AI density prior ─────────────────────────────────
@@ -780,9 +741,9 @@ function getPagePriorAdjustment() {
     // Don't stack multiple shields on the same card. YouTube's moving thumbnail
     // adds several <img> preview frames when the user hovers; without this guard
     // each frame would create its own shield/placeholder at the card level.
-    if (!img.closest('[data-sf-card-blurred]')) {
+    if (!img.closest('[data-sf-ai-flagged], [data-sf-card-blurred]')) {
       const existingCard = findCardBoundary(img);
-      if (existingCard?.querySelector('[data-sf-shield], .sf-img-placeholder')) return;
+      if (existingCard?.dataset.sfAiFlagged || existingCard?.querySelector('[data-sf-shield], .sf-ai-badge')) return;
     }
 
     img.dataset.sfQueued     = 'true';
@@ -853,7 +814,7 @@ function getPagePriorAdjustment() {
         pageAiCount++;
         img.style.transition = '';
         img.classList.remove('sf-scanning');
-        img.style.opacity = '0';
+        img.style.pointerEvents = '';
         delete img.dataset.sfProcessing;
         _promoteShield(shield, img, container, confidence, method, releaseHoverBlock);
       } else {
@@ -880,41 +841,37 @@ function getPagePriorAdjustment() {
     }
   }
 
-  // Verdict = slop: transition the transparent shield into the visible
-  // placeholder in-place. There is no timing gap between "shield removed"
-  // and "placeholder added" because we reuse the same element.
+  // Verdict = slop: soft-flag the card/container; content stays visible.
   function _promoteShield(shield, img, container, confidence, method, releaseHoverBlock) {
-    img.dataset.sfImgBlurred = 'true';
+    releaseHoverBlock();
+    shield.remove();
+    img.style.opacity       = '';
+    img.style.pointerEvents = '';
+    delete img.dataset.sfQueued;
+    delete img.dataset.sfProcessing;
+    _clearScan(img);
 
-    delete shield.dataset.sfShield;
-    shield.className           = 'sf-img-placeholder';
-    shield.style.pointerEvents = 'auto'; // was none during classification; reveal btn needs events
-    shield._sfTarget           = img;
-    shield._sfRelease          = null; // prevent double-call from pollStatus
-
-    const nw = img.naturalWidth || parseInt(img.getAttribute('width') || '0', 10);
-    if (nw > 0 && nw < 500) shield.classList.add('sf-compact');
-
-    shield.innerHTML = `
-      <div class="sf-img-inner">
-        ${_detectRowHtml('Suspected AI Image', confidence, method)}
-        <button class="sf-reveal-btn" type="button">Show image</button>
-      </div>`;
-
-    _wireRevealBtn(shield, () => {
-      img.style.opacity       = '';
-      img.style.pointerEvents = '';
-      delete img.dataset.sfImgBlurred;
-      releaseHoverBlock();
-      unblockVideosNear(container, true);
-      shield.remove();
+    const card = findCardBoundary(img);
+    if (card && !card.dataset.sfAiFlagged) {
+      applyCardSlop(card, confidence, 'image', undefined, method);
       _releaseContainerPos(container);
-    });
-    installGuards(shield);
+      return;
+    }
 
-    chrome.storage.session.get('imagesBlocked').then(s => {
-      chrome.storage.session.set({ imagesBlocked: (s.imagesBlocked || 0) + 1 });
-    }).catch(() => {});
+    if (!container.dataset.sfAiFlagged) {
+      _applyAiFlag(container, {
+        confidence,
+        method,
+        label: 'AI Image',
+        countKey: 'imagesBlocked',
+        onDismiss: () => {
+          unblockVideosNear(container, true);
+          _releaseContainerPos(container);
+        },
+      });
+    } else {
+      _releaseContainerPos(container);
+    }
   }
 
   // ── Container preparation (shared by classifyImage and applyImageSlop) ──
@@ -928,7 +885,7 @@ function getPagePriorAdjustment() {
     const imgRect = img.getBoundingClientRect();
 
     // Use card boundary when available so we outrank nested site overlays.
-    const card = !img.closest('[data-sf-card-blurred]') ? findCardBoundary(img) : null;
+    const card = !img.closest('[data-sf-ai-flagged], [data-sf-card-blurred]') ? findCardBoundary(img) : null;
     let container = card;
 
     if (!container) {
@@ -1095,7 +1052,7 @@ function getPagePriorAdjustment() {
       if (vid.dataset.sfVidBlocked) continue;
       let n = vid.parentElement;
       for (let i = 0; i < 6 && n && n !== document.body; i++) {
-        if (n.querySelector('.sf-img-placeholder, [data-sf-shield]')) {
+        if (n.querySelector('[data-sf-shield]')) {
           _killAutoplayVideo(vid); // strip autoplay attr before browser acts on it
           blockVideoPlay(vid);
           break;
@@ -1115,61 +1072,30 @@ function getPagePriorAdjustment() {
   }
 
   // Cache-hit path only — no race window, so no shield needed.
-  // Live classifications go through classifyImage → _promoteShield instead.
   function applyImageSlop(img, confidence, method) {
     if (img.dataset.sfImgBlurred || img.dataset.sfProcessing) return;
     delete img.dataset.sfProcessing;
-    img.dataset.sfImgBlurred = 'true';
     if (!img.parentNode) return;
 
-    let container;
+    const card = findCardBoundary(img);
+    if (card && !card.dataset.sfAiFlagged) {
+      applyCardSlop(card, confidence, 'image', undefined, method);
+      return;
+    }
+
     try {
-      interceptFeedVideo(findAssociatedVideo(img));
-      img.style.opacity       = '0';
-      img.style.pointerEvents = 'none';
-
-      const prepared = _prepareContainer(img); // also calls _acquireContainerPos
-      container = prepared.container;
-      const releaseHoverBlock = _installHoverBlock(container);
-
-      const placeholder = document.createElement('div');
-      placeholder.className      = 'sf-img-placeholder';
-      placeholder._sfTarget      = img;
-      placeholder.style.position      = 'absolute';
-      placeholder.style.zIndex        = '2147483647';
-      placeholder.style.pointerEvents = 'auto';
-      Object.assign(placeholder.style, prepared.shieldStyle);
-
-      const nw = img.naturalWidth || parseInt(img.getAttribute('width') || '0', 10);
-      if (nw > 0 && nw < 500) placeholder.classList.add('sf-compact');
-
-      placeholder.innerHTML = `
-        <div class="sf-img-inner">
-          ${_detectRowHtml('Suspected AI Image', confidence, method)}
-          <button class="sf-reveal-btn" type="button">Show image</button>
-        </div>`;
-
-      _wireRevealBtn(placeholder, () => {
-        img.style.opacity       = '';
-        img.style.pointerEvents = '';
-        delete img.dataset.sfImgBlurred;
-        releaseHoverBlock();
-        unblockVideosNear(container, true);
-        placeholder.remove();
-        _releaseContainerPos(container);
-      });
-      installGuards(placeholder);
-      container.appendChild(placeholder);
-
-      chrome.storage.session.get('imagesBlocked').then(s => {
-        chrome.storage.session.set({ imagesBlocked: (s.imagesBlocked || 0) + 1 });
-      }).catch(() => {});
+      const prepared = _prepareContainer(img);
+      if (!prepared.container.dataset.sfAiFlagged) {
+        _applyAiFlag(prepared.container, {
+          confidence,
+          method,
+          label: 'AI Image',
+          countKey: 'imagesBlocked',
+          onDismiss: () => _releaseContainerPos(prepared.container),
+        });
+      }
     } catch (err) {
       _SF_DEBUG('apply-image-slop', err);
-      img.style.opacity       = '';
-      img.style.pointerEvents = '';
-      delete img.dataset.sfImgBlurred;
-      _releaseContainerPos(container);
     }
   }
 
@@ -1202,15 +1128,14 @@ function getPagePriorAdjustment() {
   }
 
   function markYtAiCard(card) {
-    if (card.dataset.sfYtAi) return;
+    if (card.dataset.sfYtAi || card.dataset.sfAiFlagged) return;
     card.dataset.sfYtAi = 'true';
-    card.style.setProperty('opacity', '0.35', 'important');
-    card.style.setProperty('filter', 'grayscale(0.7)', 'important');
-    const badge = document.createElement('div');
-    badge.className = 'sf-yt-feed-badge';
-    badge.innerHTML = '<span style="opacity:0.7;margin-right:4px;">&#x2B22;</span> AI-DISCLOSED';
-    card.style.position = 'relative';
-    card.appendChild(badge);
+    _applyAiFlag(card, {
+      confidence: 99,
+      method: 'youtube',
+      label: 'AI Disclosed',
+      onDismiss: () => { delete card.dataset.sfYtAi; },
+    });
     reportYoutubeBlock();
   }
 
@@ -1263,6 +1188,8 @@ function getPagePriorAdjustment() {
   function cleanupYtBlock() {
     ytBlockedHref = null;
     document.getElementById('sf-yt-overlay')?.remove();
+    const container = getYtPlayerContainer();
+    if (container?.dataset.sfAiFlagged) _clearAiFlag(container);
     if (currentYtInterceptor) {
       currentYtInterceptor.cleanup();
       currentYtInterceptor = null;
@@ -1270,50 +1197,15 @@ function getPagePriorAdjustment() {
   }
 
   function blockYtVideoPlayer() {
-    if (document.getElementById('sf-yt-overlay')) return;
-
     const container = getYtPlayerContainer();
-    if (container?.dataset.sfYtAllowed) return;
-    const video = container?.querySelector('video') || document.querySelector('video');
-    currentYtInterceptor = video ? interceptVideoPlay(video) : { cleanup: () => {}, play: () => {} };
+    if (!container || container.dataset.sfYtAllowed || container.dataset.sfAiFlagged) return;
 
-    if (!container) { reportYoutubeBlock(); return; }
-
-    if (getComputedStyle(container).position === 'static') {
-      container.style.position = 'relative';
-    }
-
-    const overlay = document.createElement('div');
-    overlay.id = 'sf-yt-overlay';
-    overlay.className = 'sf-yt-overlay';
-    const isShorts = location.pathname.startsWith('/shorts/');
-    const svgLarge = `<svg viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:32px;height:32px;"><rect x="1" y="1" width="20" height="20" rx="5" stroke="rgba(255,255,255,0.4)" stroke-width="1.5"/><path d="M6 8 L11 5 L16 8 L16 14 L11 17 L6 14 Z" stroke="rgba(255,255,255,0.9)" stroke-width="1.5" fill="none" stroke-linejoin="round"/><circle cx="11" cy="11" r="2" fill="rgba(255,255,255,0.9)"/></svg>`;
-    overlay.innerHTML =
-      '<div class="sf-yt-ov-icon">' + svgLarge + '</div>' +
-      '<div class="sf-yt-ov-title">AI-Disclosed Content</div>' +
-      '<div class="sf-yt-ov-sub">The creator has labeled this video as containing ' +
-      'altered or synthetic (AI-generated) content.</div>' +
-      '<div class="sf-yt-ov-buttons">' +
-      '<button class="sf-yt-play-btn" type="button">&#x25B6; Play anyway</button>' +
-      (isShorts ? '<button class="sf-yt-next-btn" type="button">Next video &#x2193;</button>' : '') +
-      '</div>';
-
-    overlay.querySelector('.sf-yt-play-btn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      container.dataset.sfYtAllowed = 'true';
-      const interceptor = currentYtInterceptor;
-      currentYtInterceptor = null;
-      overlay.remove();
-      interceptor.play();
+    _applyAiFlag(container, {
+      confidence: 99,
+      method: 'youtube',
+      label: 'AI Disclosed',
+      onDismiss: () => { container.dataset.sfYtAllowed = 'true'; },
     });
-
-    overlay.querySelector('.sf-yt-next-btn')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      cleanupYtBlock();
-      navigateYtNext();
-    });
-
-    container.appendChild(overlay);
     ytBlockedHref = location.href;
     reportYoutubeBlock();
   }
@@ -1455,7 +1347,7 @@ function getPagePriorAdjustment() {
       platformLabel: false,
       metadata: null,
       caption: null,
-      frames: { votes: 0, confidences: [], avgConf: 0, screenshotVeto: false, details: [] },
+      frames: { isAi: false, avgConf: 0, screenshotVeto: false, details: [] },
     };
   }
 
@@ -1483,13 +1375,13 @@ function getPagePriorAdjustment() {
         .join(' · ');
       parts.push(`Frames: ${frameSummary}`);
     }
-    return parts.map(p => `<div class="sf-video-reason">${p}</div>`).join('');
+    return parts.join(' · ');
   }
 
   function _evaluateVideoEvidence(videoEl) {
     if (_isVideoChannelWhitelisted(videoEl)) return;
     const card = findVideoCard(videoEl);
-    if (!card || card.dataset.sfCardBlurred || card.dataset.sfVideoWarned) return;
+    if (!card || card.dataset.sfAiFlagged) return;
 
     const ev = _getVideoEvidence(videoEl);
     const detailHtml = _formatVideoReasons(ev);
@@ -1506,15 +1398,12 @@ function getPagePriorAdjustment() {
     const hasMeta = ev.metadata && ev.metadata.confidence >= VIDEO_META_MIN_CONFIDENCE;
     const hasCaption = ev.caption && ev.caption.confidence >= CAPTION_MIN_CONFIDENCE;
     const frames = ev.frames;
-    const hasFrameAgreement = !frames.screenshotVeto
-      && frames.votes >= FRAME_MIN_VOTES
-      && _median(frames.confidences) >= FRAME_MIN_CONFIDENCE;
-
+    const hasFrameSignal = !frames.screenshotVeto && frames.isAi;
     const strongFrameOnly = !frames.screenshotVeto
-      && frames.votes >= FRAME_STRONG_ONLY_VOTES
-      && frames.confidences.filter(c => c >= FRAME_STRONG_ONLY_CONF).length >= FRAME_STRONG_ONLY_VOTES;
+      && frames.isAi
+      && frames.avgConf >= videoBlockConf;
 
-    if (hasFrameAgreement && (hasMeta || hasCaption)) {
+    if (hasFrameSignal && (hasMeta || hasCaption)) {
       const conf = Math.round(
         (frames.avgConf + (hasMeta ? ev.metadata.confidence : ev.caption.confidence)) / 2
       );
@@ -1531,11 +1420,11 @@ function getPagePriorAdjustment() {
       return;
     }
 
-    if (hasFrameAgreement || hasMeta || hasCaption) {
-      const conf = hasFrameAgreement ? frames.avgConf
+    if (hasFrameSignal || hasMeta || hasCaption) {
+      const conf = hasFrameSignal ? frames.avgConf
         : hasMeta ? ev.metadata.confidence
         : ev.caption.confidence;
-      const method = hasFrameAgreement ? 'frame-model-weak'
+      const method = hasFrameSignal ? 'frame-model-weak'
         : hasMeta ? 'metadata-weak' : 'caption-weak';
       _applyVideoVerdict(videoEl, 'warn', conf, method, detailHtml);
     }
@@ -1552,45 +1441,30 @@ function getPagePriorAdjustment() {
     _evaluateVideoEvidence(videoEl);
   }
 
-  function _applyVideoWarnBadge(card, confidence, method, detailHtml) {
-    if (card.dataset.sfVideoWarned || card.dataset.sfCardBlurred) return;
-    card.dataset.sfVideoWarned = 'true';
-    if (getComputedStyle(card).position === 'static') card.style.position = 'relative';
-
-    const badge = document.createElement('div');
-    badge.className = 'sf-video-warn-badge';
-    badge.innerHTML = `
-      <div class="sf-video-warn-inner">
-        ${_detectRowHtml('Possible AI Video', confidence, method)}
-        ${detailHtml ? `<div class="sf-video-reasons">${detailHtml}</div>` : ''}
-        <button class="sf-reveal-btn sf-video-warn-dismiss" type="button">Dismiss</button>
-      </div>`;
-
-    badge.querySelector('.sf-video-warn-dismiss')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      badge.remove();
-      delete card.dataset.sfVideoWarned;
-      const vid = card.querySelector('video');
-      if (vid) _trackVideoReveal(card);
-    });
-
-    card.appendChild(badge);
-  }
-
   function _applyVideoVerdict(videoEl, tier, confidence, method, detailHtml) {
     const card = findVideoCard(videoEl);
-    if (!card) return;
-    if (tier === 'warn') {
-      _applyVideoWarnBadge(card, confidence, method, detailHtml);
-      return;
-    }
-    if (!card.dataset.sfCardBlurred) {
-      applyCardSlop(card, confidence, 'video', 'Show video', method, detailHtml);
-    }
+    if (!card || card.dataset.sfAiFlagged) return;
+    _applyAiFlag(card, {
+      confidence,
+      method,
+      label: tier === 'warn' ? 'AI Video?' : 'AI Video',
+      detailHtml,
+      countKey: tier === 'block' ? 'textBlocked' : undefined,
+      onDismiss: () => {
+        card.dataset.sfRevealed = 'true';
+        _trackVideoReveal(card);
+      },
+    });
   }
 
   function _frameFingerprint(ctx, w, h) {
-    const data = ctx.getImageData(0, 0, w, h).data;
+    let data;
+    try {
+      data = ctx.getImageData(0, 0, w, h).data;
+    } catch (e) {
+      if (e.name === 'SecurityError') return null;
+      throw e;
+    }
     let hash = 0;
     const step = Math.max(4, Math.floor(data.length / 64));
     for (let i = 0; i < 64; i++) hash = ((hash << 5) - hash + data[i * step]) | 0;
@@ -1603,7 +1477,7 @@ function getPagePriorAdjustment() {
   }
 
   function scanPlatformAiLabels(root) {
-    if (!filterEnabled) return;
+    if (!filterEnabled || !videoDetectionEnabled) return;
     const scope = root?.querySelectorAll ? root : document;
     const els = root?.matches?.(PLATFORM_AI_LABEL_SEL)
       ? [root]
@@ -1619,8 +1493,8 @@ function getPagePriorAdjustment() {
   }
 
   async function classifyVideoMeta(el) {
-    if (!filterEnabled || el.dataset.sfVideoMetaChecked) return;
-    if (el.closest('[data-sf-card-blurred]')) return;
+    if (!filterEnabled || !videoDetectionEnabled || el.dataset.sfVideoMetaChecked) return;
+    if (el.closest('[data-sf-ai-flagged], [data-sf-card-blurred]')) return;
     el.dataset.sfVideoMetaChecked = 'true';
 
     const text = (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ');
@@ -1670,7 +1544,7 @@ function getPagePriorAdjustment() {
   }
 
   function onCaptionSegment(text, videoEl) {
-    if (!filterEnabled || !text || !videoEl) return;
+    if (!filterEnabled || !videoDetectionEnabled || !text || !videoEl) return;
     if (_isVideoChannelWhitelisted(videoEl)) return;
     const normalized = text.trim().replace(/\s+/g, ' ');
     if (!normalized) return;
@@ -1707,7 +1581,7 @@ function getPagePriorAdjustment() {
   }
 
   const captionObserver = new MutationObserver(muts => {
-    if (!filterEnabled) return;
+    if (!filterEnabled || !videoDetectionEnabled) return;
     for (const m of muts) {
       for (const node of m.addedNodes) {
         if (node.nodeType !== 1) continue;
@@ -1726,7 +1600,7 @@ function getPagePriorAdjustment() {
   captionObserver.observe(document.body, { childList: true, subtree: true });
 
   async function sampleVideoFrames(videoEl) {
-    if (!imageDetectionEnabled || !filterEnabled) return;
+    if (!videoDetectionEnabled || !filterEnabled) return;
     if (videoEl.dataset.sfVideoSampled) return;
     if (!videoEl.duration || videoEl.duration < VIDEO_MIN_DURATION) return;
     if (_isVideoChannelWhitelisted(videoEl)) return;
@@ -1768,6 +1642,10 @@ function getPagePriorAdjustment() {
         });
         ctx.drawImage(videoEl, 0, 0, FRAME_WIDTH, FRAME_HEIGHT);
         const fp = _frameFingerprint(ctx, FRAME_WIDTH, FRAME_HEIGHT);
+        if (fp === null) {
+          delete videoEl.dataset.sfVideoSampled;
+          return;
+        }
         if (seenHashes.has(fp)) continue;
         seenHashes.add(fp);
         frames.push(canvas.toDataURL('image/jpeg', FRAME_QUALITY));
@@ -1783,39 +1661,21 @@ function getPagePriorAdjustment() {
 
     if (!frames.length) return;
 
-    let aiVotes = 0;
-    let screenshotCount = 0;
-    const confidences = [];
-    const details = [];
+    try {
+      const resp = await chrome.runtime.sendMessage({ type: 'classifyVideo', frames });
+      const data = resp?.data || {};
+      const conf = data.confidence || 0;
+      const isAi = !!data.isAiVideo && !data.skipped && conf >= videoWarnConf;
 
-    for (const dataUri of frames) {
-      try {
-        const resp = await chrome.runtime.sendMessage({ type: 'classifyFrame', dataUri });
-        const data = resp?.data || {};
-        const conf = data.confidence || 0;
-        const style = data.style || 'unknown';
-        const skipped = !!data.skipped;
-        details.push({ conf, style, ai: !!data.isAiImage, skipped });
-
-        if (style === 'screenshot') { screenshotCount++; continue; }
-        if (skipped || style === 'flat') continue;
-        if (data.isAiImage && conf >= FRAME_MIN_CONFIDENCE) {
-          aiVotes++;
-          confidences.push(conf);
-        }
-      } catch (err) { _SF_DEBUG('video-frame-classify', err); }
+      _reportVideoSignal(videoEl, 'frames', {
+        isAi,
+        avgConf: conf,
+        screenshotVeto: !!data.skipped,
+        details: [{ conf, style: 'clip-probe', ai: isAi, skipped: !!data.skipped }],
+      });
+    } catch (err) {
+      _SF_DEBUG('video-frame-classify', err);
     }
-
-    const screenshotVeto = screenshotCount >= Math.ceil(frames.length * 0.6);
-    const avgConf = aiVotes ? Math.round(confidences.reduce((a, b) => a + b, 0) / aiVotes) : 0;
-
-    _reportVideoSignal(videoEl, 'frames', {
-      votes: screenshotVeto ? 0 : aiVotes,
-      confidences,
-      avgConf,
-      screenshotVeto,
-      details,
-    });
   }
 
   const videoObserver = new IntersectionObserver(entries => {
@@ -1832,7 +1692,7 @@ function getPagePriorAdjustment() {
   }, { rootMargin: '200px' });
 
   function watchVideo(vid) {
-    if (!imageDetectionEnabled || !filterEnabled) return;
+    if (!videoDetectionEnabled || !filterEnabled) return;
     if (vid.dataset.sfVideoWatching) return;
     if (_isVideoChannelWhitelisted(vid)) return;
     vid.dataset.sfVideoWatching = 'true';
@@ -1841,7 +1701,7 @@ function getPagePriorAdjustment() {
   }
 
   function scanVideoContent(root) {
-    if (!filterEnabled && !imageDetectionEnabled) return;
+    if (!videoDetectionEnabled) return;
     const scope = root?.querySelectorAll ? root : document;
     const videos = root?.matches?.('video') ? [root] : [...scope.querySelectorAll('video')];
     for (const vid of videos) watchVideo(vid);
@@ -1859,7 +1719,7 @@ function getPagePriorAdjustment() {
   const pendingNodes = new Set();
 
   const observer = new MutationObserver(mutations => {
-    if (!filterEnabled && !imageDetectionEnabled && !youtubeFilterEnabled) return;
+    if (!filterEnabled && !imageDetectionEnabled && !videoDetectionEnabled && !youtubeFilterEnabled) return;
     for (const m of mutations) {
       for (const node of m.addedNodes) {
         if (node.nodeType !== 1) continue;
@@ -1903,10 +1763,8 @@ function getPagePriorAdjustment() {
       delete v.dataset.sfVideoSampled;
       delete v.dataset.sfVideoWatching;
     });
-    document.querySelectorAll('.sf-video-warn-badge').forEach(b => b.remove());
-    document.querySelectorAll('[data-sf-video-warned]').forEach(c => delete c.dataset.sfVideoWarned);
-    // Clean up the YouTube block immediately so overlay and interceptor don't
-    // linger while the next video loads. The scan runs after a short delay.
+    document.querySelectorAll('[data-sf-ai-flagged]').forEach(el => _clearAiFlag(el));
+    // Clean up the YouTube block immediately so flags don't linger while the next video loads.
     cleanupYtBlock();
     const prevContainer = getYtPlayerContainer();
     if (prevContainer) delete prevContainer.dataset.sfYtAllowed;
@@ -1932,7 +1790,7 @@ function getPagePriorAdjustment() {
   setTimeout(() => {
     const texts = document.querySelectorAll(TEXT_SEL);
     const imgs  = document.querySelectorAll('img[src]');
-    console.log('[SlopBlock] Initial scan:', texts.length, 'text elements,', imgs.length, 'images, filter=', filterEnabled, 'imgFilter=', imageDetectionEnabled, 'ytFilter=', youtubeFilterEnabled, 'MIN_LEN=', MIN_LEN);
+    console.log('[SlopBlock] Initial scan:', texts.length, 'text elements,', imgs.length, 'images, filter=', filterEnabled, 'imgFilter=', imageDetectionEnabled, 'vidFilter=', videoDetectionEnabled, 'ytFilter=', youtubeFilterEnabled, 'MIN_LEN=', MIN_LEN);
     _scanCardsIn(document.body);
     texts.forEach(classifyText);
     imgs.forEach(watchImage);

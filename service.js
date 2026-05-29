@@ -6,6 +6,7 @@
 const http   = require('http');
 const crypto = require('crypto');
 const { isAiSlop, isAiImage, isAiImageFromBuffer } = require('./classifier');
+const { classifyVideoFrames, isVideoClassifierReady } = require('./video_classifier');
 const { debugLog, logError } = require('./logger');
 const state  = require('./state');
 const counts = require('./counts');
@@ -81,6 +82,7 @@ function start(safeSend) {
       const data = {
         enabled: state.FILTER_ENABLED,
         imageDetectionEnabled: state.IMAGE_DETECTION_ENABLED,
+        videoDetectionEnabled: state.VIDEO_DETECTION_ENABLED,
         youtubeFilterEnabled: state.YOUTUBE_FILTER_ENABLED,
         textBlocked: state.filteredCount || 0,
         imagesBlocked: state.imagesBlocked || 0,
@@ -99,7 +101,11 @@ function start(safeSend) {
           imageMinNaturalPx:    config.get('imageMinNaturalPx'),
           imageMinDisplayPx:    config.get('imageMinDisplayPx'),
           imageForceConfidence: config.get('imageForceConfidence'),
+          videoWarnThreshold:   config.get('videoWarnThreshold'),
+          videoBlockThreshold:  config.get('videoBlockThreshold'),
         },
+        videoWarnThreshold:  Math.round(config.get('videoWarnThreshold') * 100),
+        videoBlockThreshold: Math.round(config.get('videoBlockThreshold') * 100),
       };
       // Always return the bootstrap token — the service only listens on 127.0.0.1 so
       // all callers are local. Cross-origin POST routes are still protected by the
@@ -113,7 +119,8 @@ function start(safeSend) {
     // ── Token validation ───────────────────────────────────────────
     const incomingToken = req.headers['x-slopfilter-token'] || '';
     const tokenRequired = req.method === 'POST' && (
-      req.url === '/classify' || req.url === '/classify-image' || req.url === '/classify-frame' || req.url === '/youtube-block'
+      req.url === '/classify' || req.url === '/classify-image' || req.url === '/classify-frame'
+        || req.url === '/classify-video' || req.url === '/youtube-block'
     );
     if (tokenRequired && incomingToken !== SERVICE_TOKEN) {
       res.writeHead(401); res.end(); return;
@@ -278,6 +285,84 @@ function start(safeSend) {
           logError(err);
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ isAiImage: false, confidence: 0, skipped: false }));
+        }
+      });
+      return;
+    }
+
+    // ── POST /classify-video ───────────────────────────────────────
+    // Accepts JSON { frames: ["data:image/jpeg;base64,...", ...] } from the extension.
+    if (req.method === 'POST' && req.url === '/classify-video') {
+      if (!_imageBucket.take()) { res.writeHead(429); res.end(); return; }
+      let body = '';
+      req.on('data', chunk => {
+        body += chunk;
+        if (body.length > 1_500_000) { res.writeHead(413); res.end(); req.destroy(); return; }
+      });
+      req.on('end', async () => {
+        if (res.destroyed) return;
+
+        if (!state.FILTER_ENABLED || !state.VIDEO_DETECTION_ENABLED) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ isAiVideo: false, confidence: 0, method: 'clip-linear-probe', framesAnalyzed: 0, skipped: true }));
+          return;
+        }
+
+        let payload;
+        try {
+          payload = JSON.parse(body);
+        } catch (_) {
+          res.writeHead(400); res.end(); return;
+        }
+
+        if (!payload || !Array.isArray(payload.frames) || !payload.frames.length) {
+          res.writeHead(400); res.end(); return;
+        }
+
+        try {
+          const buffers = [];
+          for (const frame of payload.frames) {
+            if (typeof frame !== 'string' || !frame.startsWith('data:image/')) continue;
+            const base64 = frame.split(',')[1];
+            if (!base64) continue;
+            buffers.push(Buffer.from(base64, 'base64'));
+          }
+          if (!buffers.length) {
+            res.writeHead(400); res.end(); return;
+          }
+
+          state.imagesAnalyzed++;
+          safeSend('images-analyzed', state.imagesAnalyzed);
+          counts.schedule(state);
+
+          const { score, confidence, method, skipped } = await classifyVideoFrames(buffers);
+          const threshold = config.get('videoWarnThreshold');
+          const isAiVideo = !skipped && isVideoClassifierReady() && score >= threshold;
+          if (isAiVideo) {
+            state.imagesBlocked++;
+            safeSend('images-count', state.imagesBlocked);
+            counts.schedule(state);
+          }
+          safeSend('classification-entry', {
+            ts: Date.now(),
+            type: 'image',
+            outcome: isAiVideo ? 'blocked' : 'passed',
+            target: 'video clip',
+            confidence,
+          });
+          debugLog(`Video [${isAiVideo ? 'AI' : 'real'} ${confidence}% method=${method} frames=${buffers.length} skipped=${!!skipped}]`);
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            isAiVideo,
+            confidence,
+            method,
+            framesAnalyzed: buffers.length,
+            skipped: !!skipped,
+          }));
+        } catch (err) {
+          logError(err);
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ isAiVideo: false, confidence: 0, method: 'clip-linear-probe', framesAnalyzed: 0, skipped: true }));
         }
       });
       return;

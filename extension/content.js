@@ -640,7 +640,10 @@
   function applyTextSlop(el, confidence, method) {
     if (el.closest('[data-sf-ai-flagged], [data-sf-card-blurred]')) return;
     const card = findCardBoundary(el);
-    if (card) { applyCardSlop(card, confidence, 'text', undefined, method); return; }
+    // Don't apply a text flag to a card that contains a video — that creates
+    // an "AI TEXT" badge floating over the video player. Let video metadata
+    // classification (classifyVideoMeta) handle video-adjacent text instead.
+    if (card && !card.querySelector('video')) { applyCardSlop(card, confidence, 'text', undefined, method); return; }
     if (el.dataset.sfAiFlagged || !el.parentNode) return;
     _applyAiFlag(el, {
       confidence,

@@ -1,0 +1,27 @@
+# Hackathon Dataset Download Pipeline — Requirements
+
+# Core
+requests>=2.31.0
+tqdm>=4.66.0
+numpy>=1.24.0
+
+# HuggingFace datasets
+huggingface_hub>=0.20.0
+
+# Video processing (for frame extraction)
+opencv-python>=4.8.0
+decord>=0.6.0
+
+# Statistics / ML (for training)
+scikit-learn>=1.3.0
+joblib>=1.3.0
+xgboost>=2.0.0
+
+# PyTorch (for CLIP embedding during training)
+torch>=2.0.0
+torchvision>=0.15.0
+transformers>=4.35.0
+Pillow>=10.0.0
+
+# Image processing
+sharp (Node.js package, installed via npm in main project)

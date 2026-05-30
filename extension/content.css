@@ -6,7 +6,8 @@
 .sf-card-placeholder, .sf-text-placeholder, .sf-img-placeholder,
 .sf-detect-label, .sf-detect-conf, .sf-detect-method, .sf-detect-icon,
 .sf-reveal-btn, .sf-yt-overlay, .sf-yt-feed-badge, .sf-video-warn-badge, .sf-video-reason,
-.sf-ai-badge, .sf-ai-badge-pct, .sf-ai-badge-label, .sf-ai-badge-method, .sf-ai-badge-dismiss {
+.sf-ai-badge, .sf-ai-badge-pct, .sf-ai-badge-label, .sf-ai-badge-method, .sf-ai-badge-dismiss,
+.sf-ai-img-overlay, .sf-ai-img-banner {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
   box-sizing: border-box !important;
   line-height: normal !important;
@@ -371,4 +372,52 @@
 
 .sf-ai-badge-dismiss:hover {
   color: #ffffff !important;
+}
+
+/* ── Image AI flag (stronger than text/video soft flag) ─────────── */
+.sf-ai-flagged-image {
+  background-color: rgba(180, 40, 40, 0.10) !important;
+  box-shadow: inset 0 0 0 2px rgba(255, 90, 90, 0.55) !important;
+}
+
+.sf-ai-img-overlay {
+  position: absolute !important;
+  z-index: 2147483646 !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  padding: 10px 8px !important;
+  box-sizing: border-box !important;
+  pointer-events: auto !important;
+  background: rgba(90, 15, 15, 0.52) !important;
+  border: 2px solid rgba(255, 110, 110, 0.78) !important;
+  border-radius: 4px !important;
+  backdrop-filter: blur(2px) !important;
+}
+
+.sf-ai-img-banner {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  max-width: calc(100% - 8px) !important;
+  padding: 8px 12px !important;
+  border-radius: 8px !important;
+  background: rgba(25, 5, 5, 0.94) !important;
+  border: 1px solid rgba(255, 130, 130, 0.45) !important;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45) !important;
+  color: #ffffff !important;
+}
+
+.sf-ai-img-banner .sf-ai-badge-pct {
+  font-size: 14px !important;
+}
+
+.sf-ai-img-banner .sf-ai-badge-label {
+  font-size: 11px !important;
+}
+
+.sf-ai-img-banner .sf-ai-badge-method {
+  font-size: 9px !important;
 }

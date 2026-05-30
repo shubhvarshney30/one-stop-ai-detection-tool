@@ -418,13 +418,82 @@
 
   function _clearAiFlag(el) {
     if (!el) return;
+    el.querySelectorAll('.sf-ai-img-overlay').forEach(o => o.remove());
+    el.querySelectorAll('img[data-sf-img-flagged]').forEach(img => delete img.dataset.sfImgFlagged);
     delete el.dataset.sfAiFlagged;
     delete el.dataset.sfCardBlurred;
     delete el.dataset.slopBlurred;
     delete el.dataset.sfImgBlurred;
     delete el.dataset.sfVideoWarned;
-    el.classList.remove('sf-ai-flagged', 'sf-content');
+    el.classList.remove('sf-ai-flagged', 'sf-ai-flagged-image', 'sf-content');
     el.querySelector('.sf-ai-badge')?.remove();
+  }
+
+  function _imageOverlayStyle(img, container) {
+    const imgRect = img.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    const fillsContainer =
+      Math.abs(imgRect.width  - containerRect.width)  < 8 &&
+      Math.abs(imgRect.height - containerRect.height) < 8;
+    const nearOrigin =
+      imgRect.top  - containerRect.top  < 4 &&
+      imgRect.left - containerRect.left < 4;
+
+    if (fillsContainer || nearOrigin) return { inset: '0' };
+    return {
+      top:    (imgRect.top  - containerRect.top)  + 'px',
+      left:   (imgRect.left - containerRect.left) + 'px',
+      width:  imgRect.width  + 'px',
+      height: imgRect.height + 'px',
+    };
+  }
+
+  // Image-specific flag: red wash over the actual pixels + centered banner (not just a corner badge).
+  function _applyImageAiFlag(img, container, { confidence, method, onDismiss }) {
+    if (!img || !container || img.dataset.sfImgFlagged) return;
+    if (container.querySelector('.sf-ai-img-overlay')) return;
+
+    img.dataset.sfImgFlagged = 'true';
+    _ensureFlagHost(container);
+
+    const card = findCardBoundary(img);
+    const flagHost = card || container;
+    if (!flagHost.dataset.sfAiFlagged) {
+      flagHost.dataset.sfAiFlagged = 'true';
+      flagHost.classList.add('sf-ai-flagged', 'sf-ai-flagged-image');
+      _ensureFlagHost(flagHost);
+    }
+
+    const overlay = document.createElement('div');
+    overlay.className = 'sf-ai-img-overlay';
+    overlay.innerHTML = `
+      <div class="sf-ai-img-banner">
+        <span class="sf-ai-badge-pct">${confidence}%</span>
+        <span class="sf-ai-badge-label">AI Image</span>
+        ${method ? `<span class="sf-ai-badge-method">${method}</span>` : ''}
+        <button type="button" class="sf-ai-badge-dismiss" aria-label="Dismiss">×</button>
+      </div>`;
+
+    Object.assign(overlay.style, _imageOverlayStyle(img, container));
+
+    const dismiss = (e) => {
+      e?.stopPropagation();
+      overlay.remove();
+      delete img.dataset.sfImgFlagged;
+      if (flagHost) {
+        flagHost.dataset.sfRevealed = 'true';
+        _clearAiFlag(flagHost);
+      }
+      onDismiss?.();
+    };
+
+    overlay.querySelector('.sf-ai-badge-dismiss')?.addEventListener('click', dismiss);
+    overlay.addEventListener('click', e => e.stopPropagation());
+    container.appendChild(overlay);
+
+    chrome.storage.session.get('imagesBlocked').then(s => {
+      chrome.storage.session.set({ imagesBlocked: (s.imagesBlocked || 0) + 1 });
+    }).catch(() => {});
   }
 
   function _applyAiFlag(el, { confidence, method, label, detailHtml, countKey, onDismiss }) {
@@ -723,7 +792,7 @@ function getPagePriorAdjustment() {
 
   async function classifyImage(img) {
     if (!imageDetectionEnabled) return;
-    if (img.dataset.sfQueued || img.dataset.sfProcessing || shouldSkipImage(img)) return;
+    if (img.dataset.sfQueued || img.dataset.sfProcessing || img.dataset.sfImgFlagged || shouldSkipImage(img)) return;
 
     const srcKey = img.src.split('?')[0];
 
@@ -743,7 +812,7 @@ function getPagePriorAdjustment() {
     // each frame would create its own shield/placeholder at the card level.
     if (!img.closest('[data-sf-ai-flagged], [data-sf-card-blurred]')) {
       const existingCard = findCardBoundary(img);
-      if (existingCard?.dataset.sfAiFlagged || existingCard?.querySelector('[data-sf-shield], .sf-ai-badge')) return;
+      if (existingCard?.dataset.sfAiFlagged || existingCard?.querySelector('[data-sf-shield], .sf-ai-badge, .sf-ai-img-overlay')) return;
     }
 
     img.dataset.sfQueued     = 'true';
@@ -841,7 +910,7 @@ function getPagePriorAdjustment() {
     }
   }
 
-  // Verdict = slop: soft-flag the card/container; content stays visible.
+  // Verdict = slop: image overlay on pixels + card tint; content stays visible.
   function _promoteShield(shield, img, container, confidence, method, releaseHoverBlock) {
     releaseHoverBlock();
     shield.remove();
@@ -851,27 +920,14 @@ function getPagePriorAdjustment() {
     delete img.dataset.sfProcessing;
     _clearScan(img);
 
-    const card = findCardBoundary(img);
-    if (card && !card.dataset.sfAiFlagged) {
-      applyCardSlop(card, confidence, 'image', undefined, method);
-      _releaseContainerPos(container);
-      return;
-    }
-
-    if (!container.dataset.sfAiFlagged) {
-      _applyAiFlag(container, {
-        confidence,
-        method,
-        label: 'AI Image',
-        countKey: 'imagesBlocked',
-        onDismiss: () => {
-          unblockVideosNear(container, true);
-          _releaseContainerPos(container);
-        },
-      });
-    } else {
-      _releaseContainerPos(container);
-    }
+    _applyImageAiFlag(img, container, {
+      confidence,
+      method,
+      onDismiss: () => {
+        unblockVideosNear(container, true);
+        _releaseContainerPos(container);
+      },
+    });
   }
 
   // ── Container preparation (shared by classifyImage and applyImageSlop) ──
@@ -907,23 +963,7 @@ function getPagePriorAdjustment() {
 
     _acquireContainerPos(container);
 
-    const finalRect  = container.getBoundingClientRect();
-    const fillsContainer =
-      Math.abs(imgRect.width  - finalRect.width)  < 8 &&
-      Math.abs(imgRect.height - finalRect.height) < 8;
-    const nearOrigin =
-      imgRect.top  - finalRect.top  < 4 &&
-      imgRect.left - finalRect.left < 4;
-
-    const shieldStyle = {};
-    if (fillsContainer || nearOrigin) {
-      shieldStyle.inset = '0';
-    } else {
-      shieldStyle.top    = (imgRect.top  - finalRect.top)  + 'px';
-      shieldStyle.left   = (imgRect.left - finalRect.left) + 'px';
-      shieldStyle.width  = imgRect.width  + 'px';
-      shieldStyle.height = imgRect.height + 'px';
-    }
+    const shieldStyle = _imageOverlayStyle(img, container);
 
     return { container, shieldStyle };
   }
@@ -1073,27 +1113,17 @@ function getPagePriorAdjustment() {
 
   // Cache-hit path only — no race window, so no shield needed.
   function applyImageSlop(img, confidence, method) {
-    if (img.dataset.sfImgBlurred || img.dataset.sfProcessing) return;
+    if (img.dataset.sfImgBlurred || img.dataset.sfProcessing || img.dataset.sfImgFlagged) return;
     delete img.dataset.sfProcessing;
     if (!img.parentNode) return;
 
-    const card = findCardBoundary(img);
-    if (card && !card.dataset.sfAiFlagged) {
-      applyCardSlop(card, confidence, 'image', undefined, method);
-      return;
-    }
-
     try {
-      const prepared = _prepareContainer(img);
-      if (!prepared.container.dataset.sfAiFlagged) {
-        _applyAiFlag(prepared.container, {
-          confidence,
-          method,
-          label: 'AI Image',
-          countKey: 'imagesBlocked',
-          onDismiss: () => _releaseContainerPos(prepared.container),
-        });
-      }
+      const { container } = _prepareContainer(img);
+      _applyImageAiFlag(img, container, {
+        confidence,
+        method,
+        onDismiss: () => _releaseContainerPos(container),
+      });
     } catch (err) {
       _SF_DEBUG('apply-image-slop', err);
     }
@@ -1457,17 +1487,10 @@ function getPagePriorAdjustment() {
     });
   }
 
-  function _frameFingerprint(ctx, w, h) {
-    let data;
-    try {
-      data = ctx.getImageData(0, 0, w, h).data;
-    } catch (e) {
-      if (e.name === 'SecurityError') return null;
-      throw e;
-    }
+  function _hashString(str) {
     let hash = 0;
-    const step = Math.max(4, Math.floor(data.length / 64));
-    for (let i = 0; i < 64; i++) hash = ((hash << 5) - hash + data[i * step]) | 0;
+    const step = Math.max(1, Math.floor(str.length / 64));
+    for (let i = 0; i < str.length; i += step) hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
     return hash;
   }
 
@@ -1641,14 +1664,20 @@ function getPagePriorAdjustment() {
           videoEl.currentTime = seekTime;
         });
         ctx.drawImage(videoEl, 0, 0, FRAME_WIDTH, FRAME_HEIGHT);
-        const fp = _frameFingerprint(ctx, FRAME_WIDTH, FRAME_HEIGHT);
-        if (fp === null) {
-          delete videoEl.dataset.sfVideoSampled;
-          return;
+        let dataUri;
+        try {
+          dataUri = canvas.toDataURL('image/jpeg', FRAME_QUALITY);
+        } catch (e) {
+          if (e.name === 'SecurityError') {
+            delete videoEl.dataset.sfVideoSampled;
+            return;
+          }
+          throw e;
         }
+        const fp = _hashString(dataUri);
         if (seenHashes.has(fp)) continue;
         seenHashes.add(fp);
-        frames.push(canvas.toDataURL('image/jpeg', FRAME_QUALITY));
+        frames.push(dataUri);
       }
     } catch (err) {
       _SF_DEBUG('video-frame-capture', err);

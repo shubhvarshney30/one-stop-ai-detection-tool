@@ -58,7 +58,7 @@ __mocks__/
 jest.config.js
 eval/
 
-# Landing page lives in its own repo (slopprox-website)
+# Landing page lives in its own repo (slopblock-website)
 landing-page/
 
 seo/

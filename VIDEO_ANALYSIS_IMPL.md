@@ -445,7 +445,7 @@ No new permissions needed. The frame data never leaves the local machine; it goe
 ### New file — `transcriber.js`
 
 ```js
-// SPDX-FileCopyrightText: 2026
+// SPDX-FileCopyrightText: 2026 Palak Varshney <palakvarshney23012003@gmail.com>
 // SPDX-License-Identifier: GPL-3.0-only
 
 // transcriber.js — on-device audio transcription using Whisper tiny.en (ONNX).

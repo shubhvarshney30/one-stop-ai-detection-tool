@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026
+// SPDX-FileCopyrightText: 2026 Palak Varshney <palakvarshney23012003@gmail.com>
 // SPDX-License-Identifier: GPL-3.0-only
 
 // config.js — Single source of truth for all tunable detection parameters.

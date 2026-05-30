@@ -119,7 +119,7 @@ Open a GitHub discussion (preferred) or issue. Describe:
 
 ## Release Process
 
-Maintainers only:
+Maintainers only (Palak Varshney):
 
 1. Update `package.json` version
 2. Update `CHANGELOG.md`
@@ -142,4 +142,4 @@ Maintainers only:
 
 By contributing, you agree that your contributions will be licensed under GPL-3.0-only.
 
-Copyright (C) 2026.
+Copyright (C) 2026 Palak Varshney <palakvarshney23012003@gmail.com>.

@@ -204,4 +204,4 @@ See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for setup, testing, and PR guidelines
 
 Free and open source. Forks must remain open source under the same terms.
 
-Copyright (C) 2026.
+Copyright (C) 2026 Palak Varshney <palakvarshney23012003@gmail.com>.

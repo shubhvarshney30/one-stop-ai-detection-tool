@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026
+// SPDX-FileCopyrightText: 2026 Palak Varshney <palakvarshney23012003@gmail.com>
 // SPDX-License-Identifier: GPL-3.0-only
 
 // service.js — POST /classify, POST /classify-image, GET /status · port 8083, localhost only.

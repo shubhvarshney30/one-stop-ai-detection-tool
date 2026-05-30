@@ -48,12 +48,6 @@
     '.story-inline-caption',
   ].join(', ');
 
-  const AI_DISCLOSURE_TAGS = [
-    '#aigenerated', '#aigeneratedcontent', '#aivideo',
-    '#madewithai', '#generatedbyai', '#synthid',
-    '#aicreated', '#aifilm', '#aianimation', '#soravideo',
-  ];
-
   const CAPTION_FLUSH_MS   = 8000;
   const CAPTION_MIN_WORDS  = 40;
   const CAPTION_MAX_BUFFER = 400;
@@ -1324,11 +1318,6 @@ function getPagePriorAdjustment() {
 
   // ── Video analysis (signals 1–3) ───────────────────────────────
 
-  function hasAiDisclosureTag(text) {
-    const lower = text.toLowerCase();
-    return AI_DISCLOSURE_TAGS.some(tag => lower.includes(tag));
-  }
-
   function _findVideoNear(el) {
     let node = el;
     while (node && node !== document.body) {
@@ -1373,7 +1362,6 @@ function getPagePriorAdjustment() {
 
   function _freshVideoEvidence() {
     return {
-      hashtag: false,
       platformLabel: false,
       metadata: null,
       caption: null,
@@ -1395,7 +1383,6 @@ function getPagePriorAdjustment() {
 
   function _formatVideoReasons(ev) {
     const parts = [];
-    if (ev.hashtag) parts.push('Explicit AI disclosure hashtag');
     if (ev.platformLabel) parts.push('Platform AI label detected');
     if (ev.metadata) parts.push(`Description ${ev.metadata.confidence}% (${ev.metadata.method})`);
     if (ev.caption) parts.push(`Captions ${ev.caption.confidence}% (${ev.caption.method})`);
@@ -1416,10 +1403,6 @@ function getPagePriorAdjustment() {
     const ev = _getVideoEvidence(videoEl);
     const detailHtml = _formatVideoReasons(ev);
 
-    if (ev.hashtag) {
-      _applyVideoVerdict(videoEl, 'block', 99, 'hashtag', detailHtml);
-      return;
-    }
     if (ev.platformLabel) {
       _applyVideoVerdict(videoEl, 'block', 99, 'platform-label', detailHtml);
       return;
@@ -1463,8 +1446,7 @@ function getPagePriorAdjustment() {
   function _reportVideoSignal(videoEl, signal, payload) {
     if (!videoEl || _isVideoChannelWhitelisted(videoEl)) return;
     const ev = _getVideoEvidence(videoEl);
-    if (signal === 'hashtag') ev.hashtag = true;
-    else if (signal === 'platform') ev.platformLabel = true;
+    if (signal === 'platform') ev.platformLabel = true;
     else if (signal === 'metadata') ev.metadata = payload;
     else if (signal === 'caption') ev.caption = payload;
     else if (signal === 'frames') Object.assign(ev.frames, payload);
@@ -1525,11 +1507,6 @@ function getPagePriorAdjustment() {
 
     const videoEl = _findVideoNear(el);
     if (!videoEl || _isVideoChannelWhitelisted(videoEl)) return;
-
-    if (hasAiDisclosureTag(text)) {
-      _reportVideoSignal(videoEl, 'hashtag', null);
-      return;
-    }
 
     if (text.length < MIN_LEN) return;
     if (el.dataset.slopChecked) return;
